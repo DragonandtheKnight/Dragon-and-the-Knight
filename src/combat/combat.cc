@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "card/effect_context.h"
+#include "combat/enemy_skill_cards.h"
 
 const int Combat::kDefaultApPerTurn;
 const int Combat::kMaxEnemySlots;
@@ -85,8 +86,6 @@ bool Combat::UseCard(int card_index, int target_slot) {
   return true;
 }
 
-Card* Combat::GetSkillCard(EnemySkill skill) const { return nullptr; }
-
 void Combat::ResolveOneSkill(EnemySkill skill, int slot) {
   Card* card = GetSkillCard(skill);
   if (card == nullptr) {
@@ -143,3 +142,7 @@ void Combat::EndRound() {
 Buff& Combat::GetBuff() { return buff_; }
 
 const Buff& Combat::GetBuff() const { return buff_; }
+
+Card* Combat::GetSkillCard(EnemySkill skill) const {
+  return GetEnemySkillCard(skill);
+}

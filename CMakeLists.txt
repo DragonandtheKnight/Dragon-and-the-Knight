@@ -95,6 +95,8 @@ target_link_libraries(level_map PUBLIC player dragon_knight_game)
 add_library(combat STATIC
     src/combat/combat.cc
     src/combat/combat.h
+    src/combat/enemy_skill_cards.cc
+    src/combat/enemy_skill_cards.h
     src/combat/skill_cards/damage_player_effect.cc
     src/combat/skill_cards/damage_player_effect.h
     src/combat/skill_cards/heal_target_effect.cc
@@ -246,6 +248,7 @@ add_executable(combat_tests
     test/combat/shield_target_effect_test.cc
     test/combat/heal_enemies_effect_test.cc
     test/combat/shield_max_hp_enemy_effect_test.cc
+    test/combat/skill_card_table_test.cc
 )
 target_link_libraries(combat_tests PRIVATE combat GTest::gtest_main)
 gtest_discover_tests(combat_tests TEST_PREFIX "combat." DISCOVERY_MODE PRE_TEST)
