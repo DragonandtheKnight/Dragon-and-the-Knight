@@ -1,8 +1,11 @@
 #include "combat/combat.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "card/card.h"
@@ -79,6 +82,76 @@ TEST(CombatConstructorTest, NextActsStartAsAlreadyDead) {
   for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
     EXPECT_EQ(combat.GetNextAct(slot), EnemySkill::kAlreadyDead);
   }
+}
+
+TEST(CombatConstructorTest, RejectsASlotVectorThatIsTooShort) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  std::vector<Enemy*> slots = {&goblin, &empty, &empty};
+
+  EXPECT_THROW(Combat(player, slots), std::invalid_argument);
+}
+
+TEST(CombatConstructorTest, RejectsASlotVectorThatIsTooLong) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  std::vector<Enemy*> slots = {&goblin, &empty, &empty, &empty, &empty};
+
+  EXPECT_THROW(Combat(player, slots), std::invalid_argument);
+}
+
+TEST(CombatConstructorTest, RejectsANullSlot) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  std::vector<Enemy*> slots = {&goblin, nullptr, &empty, &empty};
+
+  EXPECT_THROW(Combat(player, slots), std::invalid_argument);
+}
+
+// A slot index is either 0 to kMaxEnemySlots - 1 or it is a caller bug, so the
+// accessors report any other index instead of indexing past the vector.
+TEST(CombatSlotAccessTest, GetEnemyRejectsANegativeIndex) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  std::vector<Enemy*> slots = {&goblin, &empty, &empty, &empty};
+  Combat combat(player, slots);
+
+  EXPECT_THROW(combat.GetEnemy(-1), std::invalid_argument);
+}
+
+TEST(CombatSlotAccessTest, GetEnemyRejectsAnIndexPastTheLastSlot) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  std::vector<Enemy*> slots = {&goblin, &empty, &empty, &empty};
+  Combat combat(player, slots);
+
+  EXPECT_THROW(combat.GetEnemy(Combat::kMaxEnemySlots), std::invalid_argument);
+}
+
+TEST(CombatSlotAccessTest, GetNextActRejectsANegativeIndex) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  std::vector<Enemy*> slots = {&goblin, &empty, &empty, &empty};
+  Combat combat(player, slots);
+
+  EXPECT_THROW(combat.GetNextAct(-1), std::invalid_argument);
+}
+
+TEST(CombatSlotAccessTest, GetNextActRejectsAnIndexPastTheLastSlot) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  std::vector<Enemy*> slots = {&goblin, &empty, &empty, &empty};
+  Combat combat(player, slots);
+
+  EXPECT_THROW(combat.GetNextAct(Combat::kMaxEnemySlots),
+               std::invalid_argument);
 }
 
 TEST(CombatIsOverTest, IsNotOverWhileAnEnemyLives) {
@@ -307,6 +380,59 @@ TEST(CombatUseCardTest, RejectsATargetSlotOutOfRange) {
   EXPECT_EQ(player.GetDeck().GetHand().size(), hand_before);
 }
 
+namespace {
+
+// Removes another card from the hand while the played card is being resolved,
+// standing in for any effect that touches the deck mid-resolution.
+class DiscardFirstCardEffect : public CardEffect {
+ public:
+  void Apply(EffectContext& context) const override {
+    context.deck->DiscardPlayedCard(0);
+  }
+
+  std::unique_ptr<CardEffect> Clone() const override {
+    return std::make_unique<DiscardFirstCardEffect>();
+  }
+};
+
+}  // namespace
+
+TEST(CombatUseCardTest, DiscardsThePlayedCardWhenAnEffectChangesTheHand) {
+  Player player("Knight", 100, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&empty, &empty, &empty, &empty};
+  Combat combat(player, slots);
+
+  Card card_a("A", "A card for tests", CardRarity::kCommon, CardType::kSpecial,
+              0, 0);
+  Card card_b("B", "A card for tests", CardRarity::kCommon, CardType::kSpecial,
+              0, 0);
+  card_b.AddEffect(std::make_unique<DiscardFirstCardEffect>());
+  Card card_c("C", "A card for tests", CardRarity::kCommon, CardType::kSpecial,
+              0, 0);
+
+  // StartBattle and Draw skip the shuffle, and Draw takes from the back of the
+  // draw pile, so adding the cards in reverse gives hand = [A, B, C].
+  Deck& deck = player.GetDeck();
+  deck.AddCard(card_c);
+  deck.AddCard(card_b);
+  deck.AddCard(card_a);
+  deck.StartBattle();
+  deck.Draw(3);
+
+  const std::vector<Card>& hand = player.GetDeck().GetHand();
+  ASSERT_EQ(hand.size(), 3U);
+  ASSERT_EQ(hand[0].GetName(), "A");
+  ASSERT_EQ(hand[1].GetName(), "B");
+  ASSERT_EQ(hand[2].GetName(), "C");
+
+  ASSERT_TRUE(combat.UseCard(1, -1));
+
+  ASSERT_EQ(hand.size(), 1U);
+  EXPECT_EQ(hand[0].GetName(), "C");
+}
+
 TEST(CombatEndRoundTest, DrawsANewHand) {
   Player player("Knight", 100, kSeed);
   EmptyEnemy empty(0, kSeed);
@@ -347,10 +473,11 @@ TEST(CombatEndRoundTest, GrantsTheNextApForTheNewRound) {
   FillDeck(player, 20);
   combat.StartBattle();
   ASSERT_TRUE(combat.UseCard(0, -1));
+  const int ap_before = combat.GetCurrentAp();
 
   combat.EndRound();
 
-  EXPECT_EQ(combat.GetCurrentAp(), Combat::kDefaultApPerTurn);
+  EXPECT_EQ(combat.GetCurrentAp(), ap_before + Combat::kDefaultApPerTurn);
   EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn);
 }
 
@@ -385,6 +512,118 @@ TEST(CombatEndRoundTest, DoesNothingWhenThePlayerIsAlreadyDead) {
   combat.EndRound();
 
   EXPECT_EQ(goblin.GetShield(), 10);
+}
+
+TEST(CombatApAccumulationTest, CarriesTheLeftoverApIntoTheNextRound) {
+  Player player("Knight", 100, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&empty, &empty, &empty, &empty};
+  Combat combat(player, slots);
+  FillDeck(player, 40);
+  combat.StartBattle();
+
+  EXPECT_EQ(combat.GetCurrentAp(), Combat::kDefaultApPerTurn);
+
+  combat.EndRound();
+
+  EXPECT_EQ(combat.GetCurrentAp(), 2 * Combat::kDefaultApPerTurn);
+
+  combat.EndRound();
+
+  EXPECT_EQ(combat.GetCurrentAp(), 3 * Combat::kDefaultApPerTurn);
+}
+
+TEST(CombatApAccumulationTest, AddsNextApOnTopOfTheLeftoverAp) {
+  Player player("Knight", 100, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&empty, &empty, &empty, &empty};
+  Combat combat(player, slots);
+  FillDeck(player, 40);
+  combat.StartBattle();
+  ASSERT_TRUE(combat.UseCard(0, -1));
+  const int ap_left = combat.GetCurrentAp();
+  ASSERT_EQ(ap_left, Combat::kDefaultApPerTurn - 1);
+
+  combat.EndRound();
+
+  EXPECT_EQ(combat.GetCurrentAp(), ap_left + Combat::kDefaultApPerTurn);
+}
+
+TEST(CombatApAccumulationTest, StopsAtThePlayerMaxEnergy) {
+  Player player("Knight", 100, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&empty, &empty, &empty, &empty};
+  Combat combat(player, slots);
+  FillDeck(player, 40);
+  player.ReduceMaxEnergy(5);
+  combat.StartBattle();
+  ASSERT_EQ(player.GetMaxEnergy(), 5);
+
+  for (int i = 0; i < 4; ++i) {
+    combat.EndRound();
+    EXPECT_EQ(combat.GetCurrentAp(), player.GetMaxEnergy());
+  }
+}
+
+TEST(CombatApAccumulationTest, FollowsThePlayerMaxEnergyWhenItIsRaised) {
+  Player player("Knight", 100, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&empty, &empty, &empty, &empty};
+  Combat combat(player, slots);
+  FillDeck(player, 40);
+  player.IncreaseMaxEnergy(2);
+  combat.StartBattle();
+  ASSERT_EQ(player.GetMaxEnergy(), 12);
+
+  for (int i = 0; i < 5; ++i) {
+    combat.EndRound();
+  }
+
+  EXPECT_EQ(combat.GetCurrentAp(), 12);
+}
+
+TEST(CombatApAccumulationTest, AddNextApRaisesTheNextHandoff) {
+  Player player("Knight", 100, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&empty, &empty, &empty, &empty};
+  Combat combat(player, slots);
+  FillDeck(player, 40);
+  combat.StartBattle();
+  const int ap_left = combat.GetCurrentAp();
+  ASSERT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn);
+
+  combat.AddNextAp(1);
+
+  EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
+
+  combat.EndRound();
+
+  EXPECT_EQ(combat.GetCurrentAp(),
+            ap_left + Combat::kDefaultApPerTurn + 1);
+  EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn);
+}
+
+TEST(CombatApAccumulationTest, EventUpgradeReachesTheNextBattle) {
+  Player player("Knight", 100, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&empty, &empty, &empty, &empty};
+  player.IncreaseMaxEnergy(1);
+  ASSERT_EQ(player.GetMaxEnergy(), 11);
+  Combat combat(player, slots);
+  FillDeck(player, 40);
+  combat.StartBattle();
+
+  for (int i = 0; i < 4; ++i) {
+    combat.EndRound();
+  }
+
+  EXPECT_EQ(combat.GetCurrentAp(), 11);
 }
 
 namespace {
@@ -427,7 +666,7 @@ class SkillCardStub : public Combat {
       : Combat(player, slots), card_(card) {}
 
  protected:
-  Card* GetSkillCard(EnemySkill skill) const override {
+  const Card* GetSkillCard(EnemySkill skill) const override {
     static_cast<void>(skill);
     return card_;
   }
@@ -516,4 +755,12 @@ TEST(CombatResolveOneSkillTest, SurvivesAMissingSkillCard) {
   combat.EndRound();
 
   EXPECT_EQ(player.GetHp(), 100);
+}
+
+// std::max takes its arguments by const reference, so this odr-uses the
+// constant and needs a definition. A static const member initialized in the
+// class body has none, which is why this failed to link before the fix.
+TEST(CombatConstantsTest, ConstantsAreUsableByReference) {
+  EXPECT_EQ(std::max(Combat::kHandSize, Combat::kMaxEnemySlots), 5);
+  EXPECT_EQ(std::max(Combat::kDefaultApPerTurn, 1), 3);
 }

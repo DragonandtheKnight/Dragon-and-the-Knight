@@ -1,28 +1,53 @@
 #include "combat/combat.h"
 
+#include <stdexcept>
 #include <vector>
 
 #include "card/effect_context.h"
 #include "combat/enemy_skill_cards.h"
-
-const int Combat::kDefaultApPerTurn;
-const int Combat::kMaxEnemySlots;
-const int Combat::kHandSize;
 
 Combat::Combat(Player& player, const std::vector<Enemy*>& slots)
     : player_(player),
       enemies_(slots),
       current_ap_(0),
       next_ap_(0),
-      next_acts_(kMaxEnemySlots, EnemySkill::kAlreadyDead) {}
+      next_acts_(kMaxEnemySlots, EnemySkill::kAlreadyDead) {
+  if (enemies_.size() != static_cast<std::size_t>(Combat::kMaxEnemySlots)) {
+    throw std::invalid_argument(
+        "Combat::Combat: expected exactly 4 enemy slots");
+  }
+  for (Enemy* enemy : enemies_) {
+    if (enemy == nullptr) {
+      throw std::invalid_argument(
+          "Combat::Combat: enemy slot must not be null");
+    }
+  }
+}
 
 int Combat::GetCurrentAp() const { return current_ap_; }
 
 int Combat::GetNextAp() const { return next_ap_; }
 
-Enemy* Combat::GetEnemy(int slot) const { return enemies_[slot]; }
+void Combat::AddNextAp(int amount) {
+  if (amount <= 0) {
+    return;
+  }
+  next_ap_ += amount;
+}
 
-EnemySkill Combat::GetNextAct(int slot) const { return next_acts_[slot]; }
+Enemy* Combat::GetEnemy(int slot) const {
+  if (slot < 0 || slot >= kMaxEnemySlots) {
+    throw std::invalid_argument("Combat::GetEnemy: slot is out of range");
+  }
+  return enemies_[slot];
+}
+
+EnemySkill Combat::GetNextAct(int slot) const {
+  if (slot < 0 || slot >= kMaxEnemySlots) {
+    throw std::invalid_argument("Combat::GetNextAct: slot is out of range");
+  }
+  return next_acts_[slot];
+}
 
 bool Combat::IsOver() const {
   if (!player_.IsAlive()) {
@@ -57,8 +82,7 @@ bool Combat::UseCard(int card_index, int target_slot) {
   if (card_index < 0 || static_cast<std::size_t>(card_index) >= hand.size()) {
     return false;
   }
-  const Card& card = hand[card_index];
-  int cost = card.GetCost();
+  int cost = hand[card_index].GetCost();
   if (current_ap_ < cost) {
     return false;
   }
@@ -75,19 +99,23 @@ bool Combat::UseCard(int card_index, int target_slot) {
     }
   }
   current_ap_ -= cost;
+  // The card leaves the hand before it resolves so an effect that changes the
+  // hand cannot shift its index. It is already in the discard pile while it
+  // resolves, so a draw effect that reshuffles can draw it back.
+  Card played = hand[card_index];
+  player_.GetDeck().DiscardPlayedCard(card_index);
   EffectContext ctx;
   ctx.player = &player_;
   ctx.target = target;
   ctx.enemies = &enemies_;
   ctx.deck = &player_.GetDeck();
   ctx.combat = this;
-  card.ApplyEffect(ctx);
-  player_.GetDeck().DiscardPlayedCard(card_index);
+  played.ApplyEffect(ctx);
   return true;
 }
 
 void Combat::ResolveOneSkill(EnemySkill skill, int slot) {
-  Card* card = GetSkillCard(skill);
+  const Card* card = GetSkillCard(skill);
   if (card == nullptr) {
     return;
   }
@@ -131,9 +159,12 @@ void Combat::EndRound() {
   ctx.enemies = &enemies_;
   ctx.deck = &player_.GetDeck();
   ctx.combat = this;
-  buff_.ApplyBuffs(ctx);
-  current_ap_ = next_ap_;
+  current_ap_ += next_ap_;
+  if (current_ap_ > player_.GetMaxEnergy()) {
+    current_ap_ = player_.GetMaxEnergy();
+  }
   next_ap_ = kDefaultApPerTurn;
+  buff_.ApplyBuffs(ctx);
   for (slot = 0; slot < kMaxEnemySlots; slot++) {
     next_acts_[slot] = enemies_[slot]->CalculateMove();
   }
@@ -143,6 +174,6 @@ Buff& Combat::GetBuff() { return buff_; }
 
 const Buff& Combat::GetBuff() const { return buff_; }
 
-Card* Combat::GetSkillCard(EnemySkill skill) const {
+const Card* Combat::GetSkillCard(EnemySkill skill) const {
   return GetEnemySkillCard(skill);
 }

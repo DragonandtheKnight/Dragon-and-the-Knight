@@ -10,13 +10,15 @@
 
 class Combat {
  public:
-  static const int kDefaultApPerTurn = 3;
-  static const int kMaxEnemySlots = 4;
-  static const int kHandSize = 5;
+  static constexpr int kDefaultApPerTurn = 3;
+  static constexpr int kMaxEnemySlots = 4;
+  static constexpr int kHandSize = 5;
   Combat(Player& player, const std::vector<Enemy*>& slots);
+  virtual ~Combat() = default;
   void EndRound();
   int GetCurrentAp() const;
   int GetNextAp() const;
+  void AddNextAp(int amount);
   Enemy* GetEnemy(int slot) const;
   EnemySkill GetNextAct(int slot) const;
   bool IsOver() const;
@@ -32,7 +34,7 @@ class Combat {
   int current_ap_;
   int next_ap_;
   std::vector<EnemySkill> next_acts_;
-  virtual Card* GetSkillCard(EnemySkill skill) const;
+  virtual const Card* GetSkillCard(EnemySkill skill) const;
   void ResolveOneSkill(EnemySkill skill, int slot);
   void ResolveEnemySkills();
 };

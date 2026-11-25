@@ -12,6 +12,16 @@ set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 set(FTXUI_QUIET ON CACHE BOOL "" FORCE)
 add_subdirectory(lib/ftxui EXCLUDE_FROM_ALL)
 
+# Declared after FTXUI so the third-party library is not instrumented.
+option(ENABLE_COVERAGE "Instrument the build for gcov/lcov reports" OFF)
+if(ENABLE_COVERAGE)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        message(FATAL_ERROR "ENABLE_COVERAGE needs GCC or Clang")
+    endif()
+    add_compile_options(--coverage -O0)
+    add_link_options(--coverage)
+endif()
+
 # Core game and enemy implementations
 add_library(dragon_knight_game STATIC)
 target_sources(dragon_knight_game
@@ -54,11 +64,14 @@ add_library(card
 )
 target_include_directories(card PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
-# Deck library (from main / PR #41)
-add_library(deck src/card/deck.cc src/card/deck.h)
+# Deck library
+add_library(deck
+    src/card/deck.cc
+    src/card/deck.h
+)
 target_link_libraries(deck PUBLIC card dragon_knight_game)
 
-# Player library (from PR #21)
+# Player library
 add_library(player STATIC src/player/player.cc)
 target_sources(player
     PUBLIC
@@ -87,9 +100,16 @@ add_library(level_map STATIC
     src/map/floor_map.cc
     src/map/floor_map.h
 )
-
 target_include_directories(level_map PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(level_map PUBLIC player dragon_knight_game)
+
+# Buff library
+add_library(buff STATIC
+    src/combat/buff.cc
+    src/combat/buff.h
+)
+target_include_directories(buff PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(buff PUBLIC card)
 
 # Battle library
 add_library(combat STATIC
@@ -97,25 +117,29 @@ add_library(combat STATIC
     src/combat/combat.h
     src/combat/enemy_skill_cards.cc
     src/combat/enemy_skill_cards.h
+
     src/combat/skill_cards/damage_player_effect.cc
     src/combat/skill_cards/damage_player_effect.h
+
     src/combat/skill_cards/heal_target_effect.cc
     src/combat/skill_cards/heal_target_effect.h
+
     src/combat/skill_cards/shield_target_effect.cc
     src/combat/skill_cards/shield_target_effect.h
+
     src/combat/skill_cards/heal_enemies_effect.cc
     src/combat/skill_cards/heal_enemies_effect.h
+
     src/combat/skill_cards/shield_max_hp_enemy_effect.cc
     src/combat/skill_cards/shield_max_hp_enemy_effect.h
 )
 target_include_directories(combat PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(combat PUBLIC player buff)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(combat PRIVATE -Wswitch)
+endif()
 
-# Buff library
-add_library(buff STATIC src/combat/buff.cc src/combat/buff.h)
-target_include_directories(buff PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(buff PUBLIC card)
-
+# UI library
 # Screens whose headers are listed but whose .cc is not yet here wait for game
 # classes (Card, FloorMap, Battle, Shop). Verifying the header set still
 # compiles every header on its own, so a broken declaration fails the build.
@@ -154,7 +178,13 @@ set_target_properties(dragon_knight_ui PROPERTIES
     VERIFY_INTERFACE_HEADER_SETS ON
 )
 add_custom_target(check_ui_headers ALL)
-add_dependencies(check_ui_headers dragon_knight_ui_verify_interface_header_sets)
+add_dependencies(check_ui_headers
+    dragon_knight_ui_verify_interface_header_sets
+)
+
+# ============================================================
+# Testing
+# ============================================================
 
 # The game
 add_executable(dragon_and_the_knight src/main.cc)
@@ -186,14 +216,15 @@ target_link_libraries(dragon_knight_game_tests PRIVATE
     dragon_knight_game
     GTest::gtest_main
 )
-
 gtest_discover_tests(
     dragon_knight_game_tests
     DISCOVERY_MODE PRE_TEST
 )
 
 # Player tests
-add_executable(player_tests test/player/player_test.cc)
+add_executable(player_tests
+    test/player/player_test.cc
+)
 target_link_libraries(player_tests PRIVATE
     player
     GTest::gtest_main
@@ -205,19 +236,85 @@ gtest_discover_tests(
 )
 
 # Card tests
-add_executable(card_tests test/card/card_test.cc)
-target_link_libraries(card_tests PRIVATE card GTest::gtest_main)
-gtest_discover_tests(card_tests TEST_PREFIX "card." DISCOVERY_MODE PRE_TEST)
+add_executable(card_tests
+    test/card/card_test.cc
+)
+target_link_libraries(card_tests PRIVATE
+    card
+    GTest::gtest_main
+)
+gtest_discover_tests(
+    card_tests
+    TEST_PREFIX "card."
+    DISCOVERY_MODE PRE_TEST
+)
+
+# CardEffect TDD
+# Example: cmake -S . -B <build-dir> -DCARD_TDD_POISON=ON
+#          cmake --build <build-dir> --target card_tdd_poison
+# Future modules deliberately remain compile-time RED until proposed APIs exist.
+function(add_card_tdd module enabled)
+    string(TOUPPER "${module}" upper)
+    option(CARD_TDD_${upper} "Build ${module} tests; read source contract first" ${enabled})
+    if(CARD_TDD_${upper})
+        add_executable(card_tdd_${module} ${ARGN})
+        target_link_libraries(card_tdd_${module} PRIVATE player GTest::gtest_main)
+        gtest_discover_tests(card_tdd_${module} TEST_PREFIX "card_tdd.${module}."
+            DISCOVERY_MODE PRE_TEST PROPERTIES LABELS "card_tdd;${module}")
+    else()
+        message(STATUS "Card TDD ${module}: OFF (not compiled/executed)")
+    endif()
+endfunction()
+# Keep basic implementations in card to preserve their public library linkage.
+# Each option gates both the effect source and its tests.
+function(add_basic_card_tdd module)
+    string(TOUPPER "${module}" upper)
+    option(CARD_TDD_${upper} "Build existing ${module} implementation and tests" ON)
+    if(CARD_TDD_${upper})
+        target_sources(card PRIVATE src/card/${module}_effect.cc)
+    endif()
+    add_card_tdd(${module} ON test/card/${module}_effect_test.cc)
+endfunction()
+add_basic_card_tdd(damage)
+add_basic_card_tdd(block)
+add_basic_card_tdd(heal)
+# Planned API modules are independently opt-in.
+add_card_tdd(target OFF test/card/effect_target_test.cc)
+add_card_tdd(multi OFF test/card/card_multi_effect_test.cc)
+add_card_tdd(poison OFF test/card/poison_effect_test.cc)
+add_card_tdd(bleeding OFF test/card/bleeding_effect_test.cc)
+add_card_tdd(hot OFF test/card/hot_effect_test.cc)
+add_card_tdd(buff OFF test/card/buff_test.cc)
+add_card_tdd(calculation OFF test/card/buff_calculation_test.cc)
+add_card_tdd(status OFF test/card/status_manager_test.cc)
+add_card_tdd(factory OFF test/card/enemy_card_factory_test.cc)
 
 # Deck tests
-add_executable(deck_tests test/card/deck_test.cc)
-target_link_libraries(deck_tests PRIVATE deck GTest::gtest_main)
-gtest_discover_tests(deck_tests TEST_PREFIX "deck." DISCOVERY_MODE PRE_TEST)
+add_executable(deck_tests
+    test/card/deck_test.cc
+)
+target_link_libraries(deck_tests PRIVATE
+    deck
+    GTest::gtest_main
+)
+gtest_discover_tests(
+    deck_tests
+    TEST_PREFIX "deck."
+    DISCOVERY_MODE PRE_TEST
+)
 
 # Level and map tests
-add_executable(level_map_tests test/map/floor_map_test.cc)
-target_link_libraries(level_map_tests PRIVATE level_map GTest::gtest_main)
-gtest_discover_tests(level_map_tests DISCOVERY_MODE PRE_TEST)
+add_executable(level_map_tests
+    test/map/floor_map_test.cc
+)
+target_link_libraries(level_map_tests PRIVATE
+    level_map
+    GTest::gtest_main
+)
+gtest_discover_tests(
+    level_map_tests
+    DISCOVERY_MODE PRE_TEST
+)
 
 # Non-combat level tests
 add_executable(non_combat_level_tests
@@ -226,13 +323,11 @@ add_executable(non_combat_level_tests
     test/level/event_test.cc
     test/level/entertainment_test.cc
 )
-
 target_link_libraries(non_combat_level_tests PRIVATE
     level_map
     player
     GTest::gtest_main
 )
-
 gtest_discover_tests(
     non_combat_level_tests
     TEST_PREFIX "non_combat."
@@ -250,12 +345,25 @@ add_executable(combat_tests
     test/combat/shield_max_hp_enemy_effect_test.cc
     test/combat/skill_card_table_test.cc
 )
-target_link_libraries(combat_tests PRIVATE combat GTest::gtest_main)
-gtest_discover_tests(combat_tests TEST_PREFIX "combat." DISCOVERY_MODE PRE_TEST)
+target_link_libraries(combat_tests PRIVATE
+    combat
+    GTest::gtest_main
+)
+gtest_discover_tests(
+    combat_tests
+    TEST_PREFIX "combat."
+    DISCOVERY_MODE PRE_TEST
+)
 
 # Buff tests
-add_executable(buff_tests test/buff/buff_test.cc test/buff/buff_apply_test.cc)
-target_link_libraries(buff_tests PRIVATE buff GTest::gtest_main)
+add_executable(buff_tests
+    test/buff/buff_test.cc
+    test/buff/buff_apply_test.cc
+)
+target_link_libraries(buff_tests PRIVATE
+    buff
+    GTest::gtest_main
+)
 gtest_discover_tests(
     buff_tests
     TEST_PREFIX "buff."
@@ -275,4 +383,7 @@ target_link_libraries(dragon_knight_tests PRIVATE
     dragon_knight_ui
     GTest::gtest_main
 )
-gtest_discover_tests(dragon_knight_tests DISCOVERY_MODE PRE_TEST)
+gtest_discover_tests(
+    dragon_knight_tests
+    DISCOVERY_MODE PRE_TEST
+)
