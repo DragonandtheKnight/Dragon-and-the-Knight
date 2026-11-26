@@ -37,6 +37,19 @@ inline std::optional<CellPosition> FindText(const ftxui::Screen& screen,
   return std::nullopt;
 }
 
+// The characters of every cell, one line per row and without styles. Unlike
+// FindText it keeps characters wider than one byte, such as the AP dots.
+inline std::string PlainText(const ftxui::Screen& screen) {
+  std::string text;
+  for (int y = 0; y < screen.dimy(); ++y) {
+    for (int x = 0; x < screen.dimx(); ++x) {
+      text += screen.CellAt(x, y).character;
+    }
+    text += '\n';
+  }
+  return text;
+}
+
 inline ftxui::Screen Draw(const ftxui::Element& element) {
   ftxui::Screen screen(kScreenWidth, kScreenHeight);
   ftxui::Render(screen, element);
