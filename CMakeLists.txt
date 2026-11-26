@@ -140,13 +140,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 # UI library
-# Screens whose headers are listed but whose .cc is not yet here wait for game
-# classes (Card, FloorMap, Battle, Shop). Verifying the header set still
-# compiles every header on its own, so a broken declaration fails the build.
+# Verifying the header set compiles every header on its own.
 add_library(dragon_knight_ui STATIC)
 target_sources(dragon_knight_ui
     PRIVATE
-        src/ui/app.cc
         src/ui/game_over_screen.cc
         src/ui/main_menu_screen.cc
         src/ui/settings_screen.cc
@@ -185,10 +182,6 @@ add_dependencies(check_ui_headers
 # ============================================================
 # Testing
 # ============================================================
-
-# The game
-add_executable(dragon_and_the_knight src/main.cc)
-target_link_libraries(dragon_and_the_knight PRIVATE dragon_knight_ui)
 
 enable_testing()
 
@@ -372,7 +365,6 @@ gtest_discover_tests(
 
 # UI tests
 add_executable(dragon_knight_tests
-    test/ui/app_test.cc
     test/ui/game_over_screen_test.cc
     test/ui/main_menu_screen_test.cc
     test/ui/settings_screen_test.cc
