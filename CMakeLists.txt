@@ -145,6 +145,7 @@ add_library(dragon_knight_ui STATIC)
 target_sources(dragon_knight_ui
     PRIVATE
         src/ui/game_over_screen.cc
+        src/ui/load_game_screen.cc
         src/ui/main_menu_screen.cc
         src/ui/new_game_screen.cc
         src/ui/settings_screen.cc
@@ -157,6 +158,7 @@ target_sources(dragon_knight_ui
         src/ui/battle_screen.h
         src/ui/exchange_card_screen.h
         src/ui/game_over_screen.h
+        src/ui/load_game_screen.h
         src/ui/new_game_screen.h
         src/ui/inventory_screen.h
         src/ui/loot_screen.h
