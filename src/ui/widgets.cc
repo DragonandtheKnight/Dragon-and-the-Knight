@@ -53,6 +53,29 @@ RarityStyle StyleOf(CardRarity rarity) {
   return {"", ftxui::Color::Default};
 }
 
+// A window whose border alone takes border_color. window() | color() would
+// also tint the text inside, and borderStyled() would tint the title. So the
+// colored border is drawn first and the title and content on top of it, one
+// cell in from the edges.
+ftxui::Element ColoredWindow(ftxui::Element title, ftxui::Element content,
+                             ftxui::BorderStyle style,
+                             ftxui::Color border_color) {
+  auto gap = [](ftxui::WidthOrHeight direction) {
+    return ftxui::emptyElement() | ftxui::size(direction, ftxui::EQUAL, 1);
+  };
+  return ftxui::dbox({
+      ftxui::emptyElement() | ftxui::borderStyled(style, border_color),
+      ftxui::hbox({gap(ftxui::WIDTH), std::move(title)}),
+      ftxui::vbox({
+          gap(ftxui::HEIGHT),
+          ftxui::hbox({gap(ftxui::WIDTH), std::move(content) | ftxui::flex,
+                       gap(ftxui::WIDTH)}) |
+              ftxui::flex,
+          gap(ftxui::HEIGHT),
+      }),
+  });
+}
+
 }  // namespace
 
 ftxui::Element RenderStatusBar(const Player& player,
@@ -90,8 +113,9 @@ ftxui::Element RenderCard(const Card& card, int number, bool selected) {
       ftxui::filler(),
       ftxui::text(rarity.name) | ftxui::color(rarity.color),
   });
-  return ftxui::window(std::move(title), std::move(body),
-                       selected ? ftxui::DOUBLE : ftxui::ROUNDED) |
+  return ColoredWindow(std::move(title), std::move(body),
+                       selected ? ftxui::DOUBLE : ftxui::ROUNDED,
+                       selected ? ftxui::Color::Yellow : rarity.color) |
          ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kCardWidth) |
          ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, kCardHeight);
 }
