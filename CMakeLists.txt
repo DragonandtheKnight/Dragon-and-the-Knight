@@ -367,6 +367,7 @@ gtest_discover_tests(
 add_executable(dragon_knight_tests
     test/ui/game_over_screen_test.cc
     test/ui/main_menu_screen_test.cc
+    test/ui/new_game_screen_test.cc
     test/ui/settings_screen_test.cc
     test/ui/widgets_test.cc
 )
