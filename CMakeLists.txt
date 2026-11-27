@@ -375,6 +375,7 @@ gtest_discover_tests(
 add_executable(dragon_knight_tests
     test/ui/battle_screen_test.cc
     test/ui/exchange_card_screen_test.cc
+    test/ui/floor_transition_screen_test.cc
     test/ui/game_over_screen_test.cc
     test/ui/inventory_screen_test.cc
     test/ui/load_game_screen_test.cc
