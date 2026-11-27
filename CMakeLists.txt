@@ -370,6 +370,7 @@ gtest_discover_tests(
 
 # UI tests
 add_executable(dragon_knight_tests
+    test/ui/battle_screen_test.cc
     test/ui/game_over_screen_test.cc
     test/ui/inventory_screen_test.cc
     test/ui/load_game_screen_test.cc
@@ -381,6 +382,7 @@ add_executable(dragon_knight_tests
 target_include_directories(dragon_knight_tests PRIVATE test)
 target_link_libraries(dragon_knight_tests PRIVATE
     dragon_knight_ui
+    combat
     GTest::gtest_main
 )
 gtest_discover_tests(
