@@ -1,0 +1,270 @@
+#include "ui/battle_screen.h"
+
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "card/card.h"
+#include "card/card_type.h"
+#include "combat/buff.h"
+#include "combat/combat.h"
+#include "enemy/enemy.h"
+#include "enemy/enemy_type.h"
+#include "ftxui/component/component.hpp"
+#include "ftxui/component/event.hpp"
+#include "ftxui/dom/elements.hpp"
+#include "ftxui/screen/color.hpp"
+#include "player/player.h"
+#include "ui/widgets.h"
+
+namespace {
+
+constexpr int kEnemyWidth = 15;
+constexpr int kPlayerWidth = 18;
+
+std::string NameOf(EnemyType type) {
+  switch (type) {
+    case EnemyType::kEmpty:
+      return "";
+    case EnemyType::kGiantBaby:
+      return "Giant Baby";
+    case EnemyType::kGiant:
+      return "Giant";
+    case EnemyType::kGiantKing:
+      return "Giant King";
+    case EnemyType::kSlime:
+      return "Slime";
+    case EnemyType::kSlimeHuge:
+      return "Huge Slime";
+    case EnemyType::kSlimeKing:
+      return "Slime King";
+    case EnemyType::kGoblin:
+      return "Goblin";
+    case EnemyType::kGoblinCaptain:
+      return "Goblin Captain";
+    case EnemyType::kGoblinKing:
+      return "Goblin King";
+    case EnemyType::kShaman:
+      return "Shaman";
+    case EnemyType::kShamanLeader:
+      return "Shaman Leader";
+    case EnemyType::kShamanKing:
+      return "Shaman King";
+    case EnemyType::kDragonBaby:
+      return "Baby Dragon";
+    case EnemyType::kDragonAdult:
+      return "Dragon";
+    case EnemyType::kDragonKing:
+      return "Dragon King";
+  }
+  return "";
+}
+
+// Attacks and special cards act on the enemy the player picks.
+bool NeedsTarget(const Card& card) {
+  return card.GetType() == CardType::kAttack ||
+         card.GetType() == CardType::kSpecial;
+}
+
+ftxui::Color ColorOf(CardType type) {
+  switch (type) {
+    case CardType::kAttack:
+      return ftxui::Color::Red;
+    case CardType::kDefense:
+      return ftxui::Color::Blue;
+    case CardType::kHeal:
+      return ftxui::Color::Green;
+    case CardType::kSpecial:
+      return ftxui::Color::Magenta;
+  }
+  return ftxui::Color::Magenta;
+}
+
+// The card the enemy will play next: its name, then what it does.
+ftxui::Element RenderIntent(const Card* card) {
+  if (card == nullptr) {
+    return ftxui::text("");
+  }
+  return ftxui::vbox({
+      ftxui::paragraph(card->GetName()) | ftxui::bold |
+          ftxui::color(ColorOf(card->GetType())),
+      ftxui::paragraph(card->GetDescription()) | ftxui::dim,
+  });
+}
+
+ftxui::Element HpBar(int hp, int max_hp, ftxui::Color bar_color) {
+  const float ratio =
+      max_hp > 0 ? static_cast<float>(hp) / static_cast<float>(max_hp) : 0.0F;
+  return ftxui::vbox({
+      ftxui::text("HP " + std::to_string(hp) + "/" + std::to_string(max_hp)),
+      ftxui::gauge(ratio) | ftxui::color(bar_color),
+  });
+}
+
+// The focused controls survive redraws but not leaving the screen.
+struct BattleState {
+  // The containers keep the index of the focused card and enemy here.
+  int focused_card = 0;
+  int focused_enemy = 0;
+};
+
+}  // namespace
+
+ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
+                                  int floor, BattleScreenActions actions) {
+  auto state = std::make_shared<BattleState>();
+  auto play = [on_play = std::move(actions.on_play_card)](int card, int slot) {
+    if (on_play) {
+      on_play(card, slot);
+    }
+  };
+  auto end_turn = [on_end = std::move(actions.on_end_turn)] {
+    if (on_end) {
+      on_end();
+    }
+  };
+  auto open_deck = [on_open = std::move(actions.on_open_deck)] {
+    if (on_open) {
+      on_open();
+    }
+  };
+  const std::vector<Card>* hand = &player.GetDeck().GetHand();
+
+  ftxui::Components enemy_buttons;
+  for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
+    ftxui::Component button = DrawnButton(
+        [&combat, slot](bool focused) {
+          const Enemy& enemy = *combat.GetEnemy(slot);
+          ftxui::Element box =
+              ftxui::window(
+                  // Block sits in the border to leave room for the intent.
+                  ftxui::hbox({
+                      ftxui::text(" " + std::to_string(slot + 1) + " "),
+                      ftxui::text("Block " + std::to_string(enemy.GetShield()) +
+                                  " ") |
+                          ftxui::color(ftxui::Color::Blue),
+                  }),
+                  ftxui::vbox({
+                      ftxui::text(NameOf(enemy.GetName())) | ftxui::bold,
+                      HpBar(enemy.GetHp(), enemy.GetMaxHp(), ftxui::Color::Red),
+                      enemy.IsAlive()
+                          ? RenderIntent(combat.GetNextActCard(slot))
+                          : ftxui::text("Defeated") | ftxui::dim,
+                  }),
+                  focused ? ftxui::DOUBLE : ftxui::ROUNDED) |
+              ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kEnemyWidth);
+          return enemy.IsAlive() ? box : box | ftxui::dim;
+        },
+        [] {});
+    enemy_buttons.push_back(ftxui::Maybe(
+        button, [&combat, slot] { return !combat.GetEnemy(slot)->IsEmpty(); }));
+  }
+  ftxui::Component enemy_row =
+      ftxui::Container::Horizontal(enemy_buttons, &state->focused_enemy);
+
+  ftxui::Components card_buttons;
+  for (int index = 0; index < Combat::kHandSize; ++index) {
+    ftxui::Component button = DrawnButton(
+        [hand, &combat, index](bool focused) {
+          const Card& card = (*hand)[index];
+          ftxui::Element box = RenderCard(card, index + 1, focused);
+          return card.GetCost() <= combat.GetCurrentAp() ? box
+                                                         : box | ftxui::dim;
+        },
+        [hand, &combat, play, index] {
+          const Card& card = (*hand)[index];
+          if (card.GetCost() > combat.GetCurrentAp() || NeedsTarget(card)) {
+            return;
+          }
+          play(index, -1);
+        });
+    card_buttons.push_back(ftxui::Maybe(button, [hand, index] {
+      return index < static_cast<int>(hand->size());
+    }));
+  }
+  ftxui::Component hand_row =
+      ftxui::Container::Horizontal(card_buttons, &state->focused_card);
+
+  ftxui::Component end_turn_button = ActionButton("End Turn", end_turn);
+  ftxui::Component deck_button = ActionButton("Deck", open_deck);
+  ftxui::Component button_row =
+      ftxui::Container::Horizontal({end_turn_button, deck_button});
+  ftxui::Component layout =
+      ftxui::Container::Vertical({enemy_row, hand_row, button_row});
+  hand_row->TakeFocus();
+
+  ftxui::Component screen = ftxui::Renderer(layout, [=, &player, &combat] {
+    // Playing a card shrinks the hand; keep the focus on a card that is drawn.
+    const int last_card = static_cast<int>(hand->size()) - 1;
+    if (state->focused_card > last_card) {
+      state->focused_card = last_card < 0 ? 0 : last_card;
+    }
+    ftxui::Elements buffs;
+    for (const BuffInfo& buff : combat.GetBuff().GetBuffs()) {
+      buffs.push_back(
+          ftxui::text(buff.name + " " + std::to_string(buff.remaining_rounds)) |
+          ftxui::color(ftxui::Color::Magenta));
+    }
+    if (buffs.empty()) {
+      buffs.push_back(ftxui::text("No buffs") | ftxui::dim);
+    }
+    ftxui::Element knight =
+        ftxui::window(
+            ftxui::text(" " + player.GetName() + " "),
+            ftxui::vbox({
+                HpBar(player.GetHp(), player.GetMaxHp(), ftxui::Color::Green),
+                ftxui::text("Block " + std::to_string(player.GetShield())) |
+                    ftxui::color(ftxui::Color::Blue),
+                ftxui::vbox(std::move(buffs)),
+            })) |
+        ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kPlayerWidth);
+
+    ftxui::Element hints = RenderKeyHints({{"Arrows", "choose"},
+                                          {"Enter", "play"},
+                                          {"e", "end turn"},
+                                          {"b", "deck"}});
+    ftxui::Element hand_view =
+        hand->empty()
+            ? ftxui::text("No cards left. End the turn to draw.") | ftxui::dim
+            : hand_row->Render();
+
+    return ftxui::vbox({
+        RenderStatusBar(player, "Battle", "Floor " + std::to_string(floor)),
+        ftxui::separator(),
+        ftxui::hbox({knight, ftxui::filler(), enemy_row->Render()}),
+        hand_view,
+        ftxui::hbox({
+            ftxui::vbox({
+                ftxui::hbox({
+                    ftxui::text("AP   ") | ftxui::bold,
+                    RenderApDots(combat.GetCurrentAp(), player.GetMaxEnergy()),
+                    ftxui::text(" " + std::to_string(combat.GetCurrentAp()) +
+                                "/" + std::to_string(player.GetMaxEnergy())),
+                }),
+                ftxui::hbox({
+                    ftxui::text("Next ") | ftxui::dim,
+                    RenderApDots(combat.GetNextAp(), 0),
+                    ftxui::text(" +" + std::to_string(combat.GetNextAp())) |
+                        ftxui::dim,
+                }),
+            }) | ftxui::vcenter,
+            ftxui::filler(),
+            button_row->Render() | ftxui::vcenter,
+        }),
+        hints,
+    });
+  });
+
+  return ftxui::CatchEvent(screen, [=](const ftxui::Event& event) {
+    if (event == ftxui::Event::Character('e')) {
+      end_turn();
+      return true;
+    }
+    if (event == ftxui::Event::Character('b')) {
+      open_deck();
+      return true;
+    }
+    return false;
+  });
+}
