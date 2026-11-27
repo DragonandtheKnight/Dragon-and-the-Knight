@@ -7,6 +7,7 @@
 
 #include "card/card.h"
 #include "ftxui/component/component.hpp"
+#include "ftxui/component/event.hpp"
 #include "ftxui/dom/elements.hpp"
 #include "ftxui/screen/color.hpp"
 #include "ui/widgets.h"
@@ -80,11 +81,24 @@ ftxui::Component MakeLootScreen(int gold_reward,
                ftxui::hbox({skip_button->Render(), ftxui::text(" "),
                             backpack->Render()}) |
                    ftxui::center,
-               RenderKeyHints({{"Arrows", "choose"}, {"Enter", "take"}}) |
+               RenderKeyHints({{"Arrows", "choose"},
+                               {"Enter", "take"},
+                               {"s", "skip"},
+                               {"b", "backpack"}}) |
                    ftxui::center,
            }) |
            ftxui::border;
   });
 
-  return screen;
+  return ftxui::CatchEvent(screen, [=](const ftxui::Event& event) {
+    if (event == ftxui::Event::Character('s')) {
+      skip();
+      return true;
+    }
+    if (event == ftxui::Event::Character('b')) {
+      open_backpack();
+      return true;
+    }
+    return false;
+  });
 }
