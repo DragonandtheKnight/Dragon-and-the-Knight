@@ -1,5 +1,6 @@
 #include "ui/battle_screen.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -22,6 +23,7 @@ namespace {
 
 constexpr int kEnemyWidth = 15;
 constexpr int kPlayerWidth = 18;
+constexpr int kNoCard = -1;
 
 std::string NameOf(EnemyType type) {
   switch (type) {
@@ -102,11 +104,16 @@ ftxui::Element HpBar(int hp, int max_hp, ftxui::Color bar_color) {
   });
 }
 
-// The focused controls survive redraws but not leaving the screen.
+// What the player is doing between key presses. It survives redraws but not
+// leaving the screen, which is fine: a half-chosen card is not game state.
 struct BattleState {
+  int targeting_card = kNoCard;
   // The containers keep the index of the focused card and enemy here.
   int focused_card = 0;
   int focused_enemy = 0;
+  // Set once the hand row exists, so choosing a target can return to it. Weak
+  // because the hand row's buttons own this state.
+  std::weak_ptr<ftxui::ComponentBase> hand_row;
 };
 
 }  // namespace
@@ -119,7 +126,8 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
       on_play(card, slot);
     }
   };
-  auto end_turn = [on_end = std::move(actions.on_end_turn)] {
+  auto end_turn = [on_end = std::move(actions.on_end_turn), state] {
+    state->targeting_card = kNoCard;
     if (on_end) {
       on_end();
     }
@@ -134,8 +142,9 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
   ftxui::Components enemy_buttons;
   for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
     ftxui::Component button = DrawnButton(
-        [&combat, slot](bool focused) {
+        [&combat, state, slot](bool focused) {
           const Enemy& enemy = *combat.GetEnemy(slot);
+          const bool targeted = state->targeting_card != kNoCard && focused;
           ftxui::Element box =
               ftxui::window(
                   // Block sits in the border to leave room for the intent.
@@ -152,11 +161,25 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
                           ? RenderIntent(combat.GetNextActCard(slot))
                           : ftxui::text("Defeated") | ftxui::dim,
                   }),
-                  focused ? ftxui::DOUBLE : ftxui::ROUNDED) |
+                  targeted ? ftxui::DOUBLE : ftxui::ROUNDED) |
               ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kEnemyWidth);
+          if (targeted) {
+            return box | ftxui::color(ftxui::Color::Yellow);
+          }
           return enemy.IsAlive() ? box : box | ftxui::dim;
         },
-        [] {});
+        [&combat, state, play, slot] {
+          const Enemy& enemy = *combat.GetEnemy(slot);
+          if (state->targeting_card == kNoCard || !enemy.IsAlive()) {
+            return;
+          }
+          const int card = state->targeting_card;
+          state->targeting_card = kNoCard;
+          if (ftxui::Component hand_row = state->hand_row.lock()) {
+            hand_row->TakeFocus();
+          }
+          play(card, slot);
+        });
     enemy_buttons.push_back(ftxui::Maybe(
         button, [&combat, slot] { return !combat.GetEnemy(slot)->IsEmpty(); }));
   }
@@ -166,17 +189,29 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
   ftxui::Components card_buttons;
   for (int index = 0; index < Combat::kHandSize; ++index) {
     ftxui::Component button = DrawnButton(
-        [hand, &combat, index](bool focused) {
+        [hand, &combat, state, index](bool focused) {
           const Card& card = (*hand)[index];
-          ftxui::Element box = RenderCard(card, index + 1, focused);
+          ftxui::Element box = RenderCard(
+              card, index + 1, focused || state->targeting_card == index);
           return card.GetCost() <= combat.GetCurrentAp() ? box
                                                          : box | ftxui::dim;
         },
-        [hand, &combat, play, index] {
+        [hand, &combat, state, play, index, enemy_row] {
           const Card& card = (*hand)[index];
-          if (card.GetCost() > combat.GetCurrentAp() || NeedsTarget(card)) {
+          if (card.GetCost() > combat.GetCurrentAp()) {
             return;
           }
+          if (NeedsTarget(card)) {
+            state->targeting_card = index;
+            for (int slot = Combat::kMaxEnemySlots - 1; slot >= 0; --slot) {
+              if (combat.GetEnemy(slot)->IsAlive()) {
+                state->focused_enemy = slot;
+              }
+            }
+            enemy_row->TakeFocus();
+            return;
+          }
+          state->targeting_card = kNoCard;
           play(index, -1);
         });
     card_buttons.push_back(ftxui::Maybe(button, [hand, index] {
@@ -185,6 +220,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
   }
   ftxui::Component hand_row =
       ftxui::Container::Horizontal(card_buttons, &state->focused_card);
+  state->hand_row = hand_row;
 
   ftxui::Component end_turn_button = ActionButton("End Turn", end_turn);
   ftxui::Component deck_button = ActionButton("Deck", open_deck);
@@ -220,10 +256,17 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
             })) |
         ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kPlayerWidth);
 
-    ftxui::Element hints = RenderKeyHints({{"Arrows", "choose"},
-                                          {"Enter", "play"},
-                                          {"e", "end turn"},
-                                          {"b", "deck"}});
+    // While a card waits for a target, its prompt takes the key hints' line.
+    ftxui::Element hints =
+        state->targeting_card != kNoCard
+            ? ftxui::text(
+                  "Choose a target: Left/Right, then Enter. Esc "
+                  "cancels.") |
+                  ftxui::color(ftxui::Color::Yellow)
+            : RenderKeyHints({{"Arrows", "choose"},
+                              {"Enter", "play"},
+                              {"e", "end turn"},
+                              {"b", "deck"}});
     ftxui::Element hand_view =
         hand->empty()
             ? ftxui::text("No cards left. End the turn to draw.") | ftxui::dim
@@ -257,6 +300,11 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
   });
 
   return ftxui::CatchEvent(screen, [=](const ftxui::Event& event) {
+    if (event == ftxui::Event::Escape && state->targeting_card != kNoCard) {
+      state->targeting_card = kNoCard;
+      hand_row->TakeFocus();
+      return true;
+    }
     if (event == ftxui::Event::Character('e')) {
       end_turn();
       return true;
