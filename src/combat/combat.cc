@@ -49,6 +49,10 @@ EnemySkill Combat::GetNextAct(int slot) const {
   return next_acts_[slot];
 }
 
+const Card* Combat::GetNextActCard(int slot) const {
+  return GetSkillCard(next_acts_[slot]);
+}
+
 bool Combat::IsOver() const {
   if (!player_.IsAlive()) {
     return true;
