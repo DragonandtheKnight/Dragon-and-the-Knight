@@ -21,6 +21,8 @@ class Combat {
   void AddNextAp(int amount);
   Enemy* GetEnemy(int slot) const;
   EnemySkill GetNextAct(int slot) const;
+  // The card behind slot's next act, or null for a dead or empty slot.
+  const Card* GetNextActCard(int slot) const;
   bool IsOver() const;
   void StartBattle();
   bool UseCard(int card_index, int target_slot);
