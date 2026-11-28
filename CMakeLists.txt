@@ -153,6 +153,7 @@ target_sources(dragon_knight_ui
         src/ui/loot_screen.cc
         src/ui/main_menu_screen.cc
         src/ui/new_game_screen.cc
+        src/ui/node_event_screen.cc
         src/ui/settings_screen.cc
         src/ui/widgets.cc
     PUBLIC
@@ -163,6 +164,7 @@ target_sources(dragon_knight_ui
         src/ui/battle_screen.h
         src/ui/exchange_card_screen.h
         src/ui/game_over_screen.h
+        src/ui/node_event_screen.h
         src/ui/floor_transition_screen.h
         src/ui/load_game_screen.h
         src/ui/new_game_screen.h
