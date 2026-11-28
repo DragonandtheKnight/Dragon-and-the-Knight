@@ -198,6 +198,7 @@ target_sources(dragon_knight_ui
         src/ui/widgets.h
 )
 target_link_libraries(dragon_knight_ui PUBLIC
+    dragon_knight_run
     dragon_knight_game
     level_map
     ftxui::component
@@ -420,6 +421,8 @@ add_executable(dragon_knight_tests
     test/ui/load_game_screen_test.cc
     test/ui/loot_screen_test.cc
     test/ui/main_menu_screen_test.cc
+    test/ui/map_lines_test.cc
+    test/ui/map_screen_test.cc
     test/ui/new_game_screen_test.cc
     test/ui/node_event_screen_test.cc
     test/ui/settings_screen_test.cc
@@ -429,7 +432,6 @@ add_executable(dragon_knight_tests
 target_include_directories(dragon_knight_tests PRIVATE test)
 target_link_libraries(dragon_knight_tests PRIVATE
     dragon_knight_ui
-    combat
     GTest::gtest_main
 )
 gtest_discover_tests(
