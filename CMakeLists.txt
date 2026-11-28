@@ -146,6 +146,7 @@ target_sources(dragon_knight_ui
     PRIVATE
         src/ui/battle_screen.cc
         src/ui/exchange_card_screen.cc
+        src/ui/floor_transition_screen.cc
         src/ui/game_over_screen.cc
         src/ui/inventory_screen.cc
         src/ui/load_game_screen.cc
@@ -162,6 +163,7 @@ target_sources(dragon_knight_ui
         src/ui/battle_screen.h
         src/ui/exchange_card_screen.h
         src/ui/game_over_screen.h
+        src/ui/floor_transition_screen.h
         src/ui/load_game_screen.h
         src/ui/new_game_screen.h
         src/ui/inventory_screen.h
