@@ -376,6 +376,21 @@ gtest_discover_tests(
     DISCOVERY_MODE PRE_TEST
 )
 
+# Run tests
+add_executable(game_run_tests
+    test/game/game_test.cc
+)
+target_link_libraries(game_run_tests PRIVATE
+    combat
+    level_map
+    GTest::gtest_main
+)
+gtest_discover_tests(
+    game_run_tests
+    TEST_PREFIX "run."
+    DISCOVERY_MODE PRE_TEST
+)
+
 # UI tests
 add_executable(dragon_knight_tests
     test/ui/battle_screen_test.cc
