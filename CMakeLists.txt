@@ -97,6 +97,9 @@ add_library(level_map STATIC
     src/level/entertainment.cc
     src/level/entertainment.h
 
+    src/level/combat_level.cc
+    src/level/combat_level.h
+
     src/map/floor_map.cc
     src/map/floor_map.h
 )
@@ -138,6 +141,23 @@ target_link_libraries(combat PUBLIC player buff)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(combat PRIVATE -Wswitch)
 endif()
+
+# One run: the knight, the floors and what happens on them
+add_library(dragon_knight_run STATIC)
+target_sources(dragon_knight_run
+    PRIVATE
+        src/game/game.cc
+    PUBLIC
+    FILE_SET HEADERS
+    BASE_DIRS src
+    FILES
+        src/game/game.h
+)
+target_link_libraries(dragon_knight_run PUBLIC
+    combat
+    level_map
+    dragon_knight_game
+)
 
 # UI library
 # Verifying the header set compiles every header on its own.
@@ -381,8 +401,7 @@ add_executable(game_run_tests
     test/game/game_test.cc
 )
 target_link_libraries(game_run_tests PRIVATE
-    combat
-    level_map
+    dragon_knight_run
     GTest::gtest_main
 )
 gtest_discover_tests(

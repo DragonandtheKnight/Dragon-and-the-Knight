@@ -25,7 +25,6 @@ enum class BattleResult {
 class Game {
  public:
   static constexpr int kFloors = 3;
-  static constexpr int kLootChoices = 3;
   static constexpr int kHealPrice = 20;
   static constexpr int kHealAmount = 15;
 

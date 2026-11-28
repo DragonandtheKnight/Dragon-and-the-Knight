@@ -11,7 +11,6 @@
 #include "enemy/goblin.h"
 #include "enemy/shaman.h"
 #include "enemy/slime.h"
-#include "game/card_catalog.h"
 #include "level/combat_level.h"
 #include "level/entertainment.h"
 #include "level/event.h"
@@ -22,7 +21,6 @@ namespace {
 
 constexpr int kRestHeal = 20;
 constexpr int kEntertainmentCost = 10;
-constexpr int kShopCards = 3;
 constexpr int kBossGold = 50;
 
 int MaxHpFor(Difficulty difficulty) {
@@ -56,9 +54,6 @@ Game::Game(Difficulty difficulty, uint32_t seed)
     : difficulty_(difficulty),
       rng_(seed),
       player_("Knight", MaxHpFor(difficulty), rng_.NextU32()) {
-  for (const Card& card : card_catalog::StarterDeck()) {
-    player_.GetDeck().AddCard(card);
-  }
   BuildFloor();
 }
 
@@ -95,12 +90,7 @@ std::unique_ptr<Level> Game::MakeLevel(int id, bool is_final_level) {
     return std::make_unique<Event>(id, rng_);
   }
   if (roll <= 78) {
-    std::vector<Card> cards = card_catalog::RandomRewards(rng_, kShopCards);
-    std::vector<int> prices;
-    for (const Card& card : cards) {
-      prices.push_back(card_catalog::PriceOf(card));
-    }
-    return std::make_unique<Shop>(id, std::move(cards), std::move(prices));
+    return std::make_unique<Shop>(id, std::vector<Card>(), std::vector<int>());
   }
   if (roll <= 90) {
     return std::make_unique<Rest>(id, kRestHeal);
@@ -191,7 +181,6 @@ void Game::GrantLootIfWon() {
   loot_granted_ = true;
   loot_gold_ = boss_battle_ ? kBossGold : rng_.UniformInt(10, 20) + 5 * floor_;
   player_.GainGold(loot_gold_);
-  loot_cards_ = card_catalog::RandomRewards(rng_, kLootChoices);
 }
 
 int Game::GetLootGold() const { return loot_gold_; }
