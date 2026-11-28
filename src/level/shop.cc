@@ -28,11 +28,13 @@ Shop::Shop(int id, std::vector<Card> cards, std::vector<int> prices)
   }
 }
 
-void Shop::Enter(Player& player) {
-  (void)player;
-  DisplayCards();
-  // UI selects a card and explicitly calls Buy or ConfirmExchange.
-}
+// The UI shows the cards through GetCards and calls Buy or ConfirmExchange.
+// Printing here would draw over the full-screen UI.
+void Shop::Enter(Player& player) { (void)player; }
+
+const std::vector<Card>& Shop::GetCards() const { return card_list_; }
+
+const std::vector<int>& Shop::GetPrices() const { return prices_; }
 
 void Shop::DisplayCards() const {
   for (std::size_t i = 0; i < card_list_.size(); ++i) {
