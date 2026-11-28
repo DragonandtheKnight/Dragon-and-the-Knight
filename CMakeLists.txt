@@ -388,6 +388,7 @@ add_executable(dragon_knight_tests
     test/ui/new_game_screen_test.cc
     test/ui/node_event_screen_test.cc
     test/ui/settings_screen_test.cc
+    test/ui/shop_screen_test.cc
     test/ui/widgets_test.cc
 )
 target_include_directories(dragon_knight_tests PRIVATE test)
