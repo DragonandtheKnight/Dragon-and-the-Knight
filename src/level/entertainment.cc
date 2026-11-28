@@ -1,7 +1,6 @@
 #include "level/entertainment.h"
 
 #include <algorithm>
-#include <iostream>
 
 #include "level/level_type.h"
 #include "player/player.h"
@@ -12,16 +11,22 @@ Entertainment::Entertainment(int id, int coin_cost, Rng& rng)
       rng_(rng) {}
 
 void Entertainment::Enter(Player& player) {
+  last_roll_ = 0;
+  reward_ = 0;
   if (!player.SpendGold(coin_cost_)) {
-    std::cout << "Not enough gold to play.\n";
     return;
   }
 
-  const int roll = Roll();
-  reward_ = CalculateReward(roll);
+  last_roll_ = Roll();
+  reward_ = CalculateReward(last_roll_);
   player.GainGold(reward_);
-  std::cout << "Rolled " << roll << ", won " << reward_ << " gold.\n";
 }
+
+int Entertainment::GetCoinCost() const { return coin_cost_; }
+
+int Entertainment::GetLastRoll() const { return last_roll_; }
+
+int Entertainment::GetReward() const { return reward_; }
 
 int Entertainment::Roll() { return rng_.UniformInt(1, 6); }
 

@@ -12,3 +12,5 @@ Rest::Rest(int id, int heal_amount)
 void Rest::Enter(Player& player) { HealPlayer(player); }
 
 void Rest::HealPlayer(Player& player) { player.Heal(heal_amount_); }
+
+int Rest::GetHealAmount() const { return heal_amount_; }
