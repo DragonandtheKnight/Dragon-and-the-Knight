@@ -90,3 +90,11 @@ TEST_F(ShopScreenTest, RedrawShowsTheGoldLeft) {
   ASSERT_TRUE(player_.SpendGold(30));
   EXPECT_TRUE(Shows(screen_, "Gold 10"));
 }
+
+TEST_F(ShopScreenTest, EmptyShopReportsNoCardsAndStillOffersHealing) {
+  Shop shop(1, {}, {});
+  auto screen = MakeShopScreen(player_, shop, 1, {});
+
+  EXPECT_TRUE(Shows(screen, "No cards for sale."));
+  EXPECT_TRUE(Shows(screen, "Heal 15 HP"));
+}
