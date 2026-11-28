@@ -173,6 +173,7 @@ target_sources(dragon_knight_ui
         src/ui/loot_screen.cc
         src/ui/main_menu_screen.cc
         src/ui/map_lines.cc
+        src/ui/map_screen.cc
         src/ui/new_game_screen.cc
         src/ui/node_event_screen.cc
         src/ui/settings_screen.cc
