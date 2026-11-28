@@ -155,6 +155,7 @@ target_sources(dragon_knight_ui
         src/ui/new_game_screen.cc
         src/ui/node_event_screen.cc
         src/ui/settings_screen.cc
+        src/ui/shop_screen.cc
         src/ui/widgets.cc
     PUBLIC
     FILE_SET HEADERS
