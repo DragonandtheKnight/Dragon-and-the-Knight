@@ -66,15 +66,19 @@ ftxui::Component MakeShopScreen(const Player& player, const Shop& shop,
       ftxui::Container::Horizontal({heal_button, leave_button, backpack});
   ftxui::Component layout = ftxui::Container::Vertical({offer_row, button_row});
 
+  const bool has_offers = !offers.empty();
   ftxui::Component screen = ftxui::Renderer(layout, [=, &player] {
     return ftxui::vbox({
         RenderStatusBar(player, "Shop", "Floor " + std::to_string(floor)),
         ftxui::separator(),
-        ftxui::text("The merchant shows you three cards. A bought card "
-                    "replaces one in your deck.") |
+        ftxui::text(has_offers
+                        ? "A bought card replaces one in your deck."
+                        : "No cards for sale.") |
             ftxui::center,
-        ftxui::text("Gold is spent when you confirm the exchange.") |
-            ftxui::dim | ftxui::center,
+        has_offers
+            ? ftxui::text("Gold is spent when you confirm the exchange.") |
+                  ftxui::dim | ftxui::center
+            : ftxui::emptyElement(),
         offer_row->Render() | ftxui::center,
         button_row->Render() | ftxui::center,
         RenderKeyHints({{"Arrows", "choose"},
