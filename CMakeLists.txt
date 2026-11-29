@@ -288,6 +288,7 @@ add_card_tdd(price ON test/card/card_price_test.cc)
 add_card_tdd(pool ON test/card/card_pool_test.cc)
 
 # Planned API modules are independently opt-in.
+add_card_tdd(additional_cards OFF test/card/additional_cards_test.cc)
 add_card_tdd(poison OFF test/card/poison_effect_test.cc)
 add_card_tdd(bleeding OFF test/card/bleeding_effect_test.cc)
 add_card_tdd(hot OFF test/card/hot_effect_test.cc)

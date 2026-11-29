@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -28,67 +29,164 @@ static_assert(
     std::is_same_v<decltype(CardFactory::GetShopPool(CardRarity::kRare)),
                    std::vector<Card>>);
 
-void ExpectRarePool(const std::vector<Card>& cards) {
-  std::vector<std::string> names;
-  for (const Card& card : cards) {
-    names.push_back(card.GetName());
-    EXPECT_EQ(card.GetRarity(), CardRarity::kRare);
+struct PoolCard {
+  const char* name;
+  CardRarity rarity;
+  int cost;
+  int price;
+  int damage;
+  int healing;
+  int shield;
+  std::vector<TargetType> targets;
+};
+
+const PoolCard kExpectedCards[] = {
+    {"Heavy Strike",
+     CardRarity::kCommon,
+     2,
+     20,
+     12,
+     0,
+     0,
+     {TargetType::kSingleEnemy}},
+    {"Recovery", CardRarity::kCommon, 1, 20, 0, 5, 0, {TargetType::kSelf}},
+    {"Guard", CardRarity::kCommon, 2, 20, 0, 0, 12, {TargetType::kSelf}},
+    {"Shield Bash",
+     CardRarity::kCommon,
+     2,
+     20,
+     5,
+     0,
+     5,
+     {TargetType::kSingleEnemy, TargetType::kSelf}},
+    {"Life Drain",
+     CardRarity::kRare,
+     2,
+     50,
+     5,
+     2,
+     0,
+     {TargetType::kSingleEnemy, TargetType::kSelf}},
+    {"Whirlwind", CardRarity::kRare, 1, 50, 3, 0, 0, {TargetType::kAllEnemies}},
+    {"Cleave", CardRarity::kRare, 2, 50, 8, 0, 0, {TargetType::kAllEnemies}},
+    {"First Aid",
+     CardRarity::kRare,
+     2,
+     50,
+     0,
+     8,
+     5,
+     {TargetType::kSelf, TargetType::kSelf}},
+    {"Fortress", CardRarity::kVeryRare, 3, 80, 0, 0, 22, {TargetType::kSelf}},
+    {"Execution",
+     CardRarity::kVeryRare,
+     3,
+     80,
+     25,
+     0,
+     0,
+     {TargetType::kSingleEnemy}},
+    {"Dragon's Fury",
+     CardRarity::kEpic,
+     3,
+     120,
+     15,
+     0,
+     10,
+     {TargetType::kAllEnemies, TargetType::kSelf}},
+};
+
+const PoolCard* FindExpectedCard(const std::string& name) {
+  for (const PoolCard& expected : kExpectedCards) {
+    if (name == expected.name) {
+      return &expected;
+    }
   }
-  std::sort(names.begin(), names.end());
-  EXPECT_EQ(names, (std::vector<std::string>{"Life Drain", "Whirlwind"}));
+  return nullptr;
+}
+
+void ExpectPool(const std::vector<Card>& cards,
+                std::optional<CardRarity> rarity = std::nullopt) {
+  std::vector<std::string> actual_names;
+  for (const Card& card : cards) {
+    actual_names.push_back(card.GetName());
+    const PoolCard* expected = FindExpectedCard(card.GetName());
+    ASSERT_NE(expected, nullptr) << card.GetName();
+    EXPECT_EQ(card.GetRarity(), expected->rarity);
+    if (rarity) {
+      EXPECT_EQ(card.GetRarity(), *rarity);
+    }
+  }
+
+  std::vector<std::string> expected_names;
+  for (const PoolCard& expected : kExpectedCards) {
+    if (!rarity || expected.rarity == *rarity) {
+      expected_names.push_back(expected.name);
+    }
+  }
+  std::sort(actual_names.begin(), actual_names.end());
+  std::sort(expected_names.begin(), expected_names.end());
+  EXPECT_EQ(actual_names, expected_names);
+}
+
+void ExpectExistingDefinitionMetadata(const Card& card,
+                                      const Card& definition) {
+  EXPECT_EQ(card.GetDescription(), definition.GetDescription());
+  EXPECT_EQ(card.GetType(), definition.GetType());
+  EXPECT_EQ(card.GetValue(), definition.GetValue());
 }
 
 void ExpectCatalogCard(const Card& card) {
   SCOPED_TRACE(card.GetName());
-  ASSERT_TRUE(card.GetName() == "Life Drain" || card.GetName() == "Whirlwind");
-  const bool is_life_drain = card.GetName() == "Life Drain";
-  const Card definition = is_life_drain ? CardFactory::CreateLifeDrain()
-                                        : CardFactory::CreateWhirlwind();
-  EXPECT_EQ(card.GetDescription(), definition.GetDescription());
-  EXPECT_EQ(card.GetRarity(), definition.GetRarity());
-  EXPECT_EQ(card.GetType(), definition.GetType());
-  EXPECT_EQ(card.GetValue(), definition.GetValue());
-  EXPECT_EQ(card.GetEffectTargetTypes(), definition.GetEffectTargetTypes());
-  EXPECT_EQ(card.GetPrice(), 50);
+  const PoolCard* expected = FindExpectedCard(card.GetName());
+  ASSERT_NE(expected, nullptr);
+  EXPECT_FALSE(card.GetDescription().empty());
+  EXPECT_EQ(card.GetRarity(), expected->rarity);
+  EXPECT_EQ(card.GetCost(), expected->cost);
+  EXPECT_EQ(card.GetPrice(), expected->price);
+  ASSERT_EQ(card.GetEffectTargetTypes(), expected->targets);
+  if (card.GetName() == "Life Drain") {
+    ExpectExistingDefinitionMetadata(card, CardFactory::CreateLifeDrain());
+  } else if (card.GetName() == "Whirlwind") {
+    ExpectExistingDefinitionMetadata(card, CardFactory::CreateWhirlwind());
+  }
 
   Player player("Knight", 30, 42);
   player.TakeDamage(10);
   Goblin target(1, 43), other(1, 44);
-  EffectContext context;
-  context.caster_player = &player;
-  if (is_life_drain) {
-    EXPECT_EQ(card.GetCost(), 2);
-    context.target_enemy = &target;
-    EffectContext heal_context;
-    heal_context.caster_player = &player;
-    std::vector<EffectContext> contexts{context, heal_context};
-
-    card.ApplyEffect(contexts);
-
-    EXPECT_EQ(target.GetHp(), 25);
-    EXPECT_EQ(other.GetHp(), 30);
-    EXPECT_EQ(player.GetHp(), 22);
-  } else {
-    EXPECT_EQ(card.GetCost(), 1);
-    context.enemy_targets = {&target, &other};
-
-    card.ApplyEffect(context);
-
-    EXPECT_EQ(target.GetHp(), 27);
-    EXPECT_EQ(other.GetHp(), 27);
-    EXPECT_EQ(player.GetHp(), 20);
+  std::vector<EffectContext> contexts;
+  for (TargetType type : expected->targets) {
+    EffectContext context;
+    context.caster_player = &player;
+    if (type == TargetType::kSingleEnemy) {
+      context.target_enemy = &target;
+    } else if (type == TargetType::kAllEnemies) {
+      context.enemy_targets = {&target, &other};
+    }
+    contexts.push_back(context);
   }
+
+  card.ApplyEffect(contexts);
+
+  EXPECT_EQ(target.GetHp(), 30 - expected->damage);
+  const int other_damage = expected->targets.front() == TargetType::kAllEnemies
+                               ? expected->damage
+                               : 0;
+  EXPECT_EQ(other.GetHp(), 30 - other_damage);
+  EXPECT_EQ(player.GetHp(), 20 + expected->healing);
+  EXPECT_EQ(player.GetShield(), expected->shield);
 }
 
-void ExpectCompletePool(const std::vector<Card>& cards) {
-  ExpectRarePool(cards);
+void ExpectCompletePool(const std::vector<Card>& cards,
+                        std::optional<CardRarity> rarity = std::nullopt) {
+  ExpectPool(cards, rarity);
   for (const Card& card : cards) {
     ExpectCatalogCard(card);
   }
 }
 
 void ModifyPool(std::vector<Card>& cards) {
-  ASSERT_EQ(cards.size(), 2u);
+  ASSERT_GE(cards.size(), 2u);
   const auto effect_count = cards.front().GetEffectTargetTypes().size();
   cards.front().AddEffect(std::make_unique<BlockEffect>(1, TargetType::kSelf));
   EXPECT_EQ(cards.front().GetEffectTargetTypes().size(), effect_count + 1);
@@ -97,23 +195,25 @@ void ModifyPool(std::vector<Card>& cards) {
 
 }  // namespace
 
-TEST(RewardCardPoolTest, ContainsOnlyTheTwoEligibleCardDefinitions) {
-  ExpectRarePool(CardFactory::GetRewardPool());
+TEST(RewardCardPoolTest, ContainsOnlyTheElevenEligibleCardDefinitions) {
+  ExpectPool(CardFactory::GetRewardPool());
 }
 
-TEST(RewardCardPoolTest, RareFilterReturnsTheEligibleCards) {
-  ExpectRarePool(CardFactory::GetRewardPool(CardRarity::kRare));
+TEST(RewardCardPoolTest, RareFilterReturnsTheFourEligibleRareCards) {
+  ExpectPool(CardFactory::GetRewardPool(CardRarity::kRare), CardRarity::kRare);
 }
 
-TEST(RewardCardPoolTest, RaritiesWithoutEligibleCardsReturnEmptyCollections) {
-  EXPECT_TRUE(CardFactory::GetRewardPool(CardRarity::kCommon).empty());
-  EXPECT_TRUE(CardFactory::GetRewardPool(CardRarity::kVeryRare).empty());
-  EXPECT_TRUE(CardFactory::GetRewardPool(CardRarity::kEpic).empty());
+TEST(RewardCardPoolTest, OtherRarityFiltersReturnExactlyTheirEligibleCards) {
+  for (CardRarity rarity :
+       {CardRarity::kCommon, CardRarity::kVeryRare, CardRarity::kEpic}) {
+    ExpectPool(CardFactory::GetRewardPool(rarity), rarity);
+  }
 }
 
 TEST(RewardCardPoolTest, ReturnedCardsKeepMetadataPriceAndEffects) {
   ExpectCompletePool(CardFactory::GetRewardPool());
-  ExpectCompletePool(CardFactory::GetRewardPool(CardRarity::kRare));
+  ExpectCompletePool(CardFactory::GetRewardPool(CardRarity::kRare),
+                     CardRarity::kRare);
 }
 
 TEST(RewardCardPoolTest, RepeatedCallsReturnIndependentCards) {
@@ -150,23 +250,25 @@ TEST(RewardCardPoolTest, EditingRewardCardsLeavesTheInitialDeckIntact) {
   EXPECT_EQ(defends, 4);
 }
 
-TEST(ShopCardPoolTest, ContainsOnlyTheTwoEligibleCardDefinitions) {
-  ExpectRarePool(CardFactory::GetShopPool());
+TEST(ShopCardPoolTest, ContainsOnlyTheElevenEligibleCardDefinitions) {
+  ExpectPool(CardFactory::GetShopPool());
 }
 
-TEST(ShopCardPoolTest, RareFilterReturnsTheEligibleCards) {
-  ExpectRarePool(CardFactory::GetShopPool(CardRarity::kRare));
+TEST(ShopCardPoolTest, RareFilterReturnsTheFourEligibleRareCards) {
+  ExpectPool(CardFactory::GetShopPool(CardRarity::kRare), CardRarity::kRare);
 }
 
-TEST(ShopCardPoolTest, RaritiesWithoutEligibleCardsReturnEmptyCollections) {
-  EXPECT_TRUE(CardFactory::GetShopPool(CardRarity::kCommon).empty());
-  EXPECT_TRUE(CardFactory::GetShopPool(CardRarity::kVeryRare).empty());
-  EXPECT_TRUE(CardFactory::GetShopPool(CardRarity::kEpic).empty());
+TEST(ShopCardPoolTest, OtherRarityFiltersReturnExactlyTheirEligibleCards) {
+  for (CardRarity rarity :
+       {CardRarity::kCommon, CardRarity::kVeryRare, CardRarity::kEpic}) {
+    ExpectPool(CardFactory::GetShopPool(rarity), rarity);
+  }
 }
 
 TEST(ShopCardPoolTest, ReturnedCardsKeepMetadataPriceAndEffects) {
   ExpectCompletePool(CardFactory::GetShopPool());
-  ExpectCompletePool(CardFactory::GetShopPool(CardRarity::kRare));
+  ExpectCompletePool(CardFactory::GetShopPool(CardRarity::kRare),
+                     CardRarity::kRare);
 }
 
 TEST(ShopCardPoolTest, EditingOneShopPoolLeavesLaterCallsIntact) {
