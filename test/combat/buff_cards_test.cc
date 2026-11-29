@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -24,6 +25,13 @@ class SilentSkillCombat : public Combat {
  private:
   const Card* GetSkillCard(EnemySkill) const override { return nullptr; }
 };
+
+const Card* FindCard(const std::vector<Card>& pool, const char* name) {
+  const auto card = std::find_if(
+      pool.begin(), pool.end(),
+      [name](const Card& candidate) { return candidate.GetName() == name; });
+  return card == pool.end() ? nullptr : &*card;
+}
 
 }  // namespace
 
@@ -64,4 +72,33 @@ TEST(BuffCardsTest, ContinuedHealingHealsThreeHpForFourRounds) {
   combat.EndRound();
   EXPECT_EQ(player.GetHp(), 82);
   EXPECT_TRUE(combat.GetBuff().GetBuffs().empty());
+}
+
+TEST(BuffCardsTest, DefensePotionGrantsFourShieldForFiveRounds) {
+  const auto pool = CardFactory::GetRewardPool(CardRarity::kRare);
+  const Card* card = FindCard(pool, "Defense Potion");
+  ASSERT_NE(card, nullptr);
+  EXPECT_EQ(card->GetType(), CardType::kDefense);
+
+  Player player("Knight", 100, kSeed);
+  Goblin enemy(1, kSeed);
+  EmptyEnemy empty(0, kSeed + 1);
+  SilentSkillCombat combat(player, {&enemy, &empty, &empty, &empty});
+  player.GetDeck().AddCard(*card);
+  combat.StartBattle();
+
+  ASSERT_TRUE(combat.UseCard(0, -1));
+  EXPECT_EQ(combat.GetCurrentAp(), 1);
+  EXPECT_EQ(player.GetShield(), 0);
+  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Defense Potion"), 5);
+  player.AddShield(7);
+
+  for (int round = 1; round <= 5; ++round) {
+    combat.EndRound();
+    EXPECT_EQ(player.GetShield(), 4);
+    EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Defense Potion"), 5 - round);
+  }
+
+  combat.EndRound();
+  EXPECT_EQ(player.GetShield(), 0);
 }

@@ -85,6 +85,7 @@ const PoolCard kExpectedCards[] = {
      0,
      0,
      {TargetType::kSelf}},
+    {"Defense Potion", CardRarity::kRare, 2, 50, 0, 0, 0, {TargetType::kSelf}},
     {"Fortress", CardRarity::kVeryRare, 3, 80, 0, 0, 22, {TargetType::kSelf}},
     {"Execution",
      CardRarity::kVeryRare,
@@ -203,11 +204,11 @@ void ModifyPool(std::vector<Card>& cards) {
 
 }  // namespace
 
-TEST(RewardCardPoolTest, ContainsOnlyTheElevenEligibleCardDefinitions) {
+TEST(RewardCardPoolTest, ContainsOnlyEligibleCardDefinitions) {
   ExpectPool(CardFactory::GetRewardPool());
 }
 
-TEST(RewardCardPoolTest, RareFilterReturnsTheFourEligibleRareCards) {
+TEST(RewardCardPoolTest, RareFilterReturnsOnlyEligibleRareCards) {
   ExpectPool(CardFactory::GetRewardPool(CardRarity::kRare), CardRarity::kRare);
 }
 
@@ -258,11 +259,11 @@ TEST(RewardCardPoolTest, EditingRewardCardsLeavesTheInitialDeckIntact) {
   EXPECT_EQ(defends, 4);
 }
 
-TEST(ShopCardPoolTest, ContainsOnlyTheElevenEligibleCardDefinitions) {
+TEST(ShopCardPoolTest, ContainsOnlyEligibleCardDefinitions) {
   ExpectPool(CardFactory::GetShopPool());
 }
 
-TEST(ShopCardPoolTest, RareFilterReturnsTheFourEligibleRareCards) {
+TEST(ShopCardPoolTest, RareFilterReturnsOnlyEligibleRareCards) {
   ExpectPool(CardFactory::GetShopPool(CardRarity::kRare), CardRarity::kRare);
 }
 
