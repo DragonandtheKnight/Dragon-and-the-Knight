@@ -174,3 +174,13 @@ TEST_F(AppTest, SecondEscapeBeforeRedrawIsIgnored) {
   EXPECT_EQ(app_.GetScreen(), GameScreen::kMainMenu);
   EXPECT_TRUE(Shows(root_, "Dragon And The Knight"));
 }
+
+TEST_F(AppTest, SecondStartBeforeRedrawIsIgnored) {
+  ASSERT_TRUE(Click(root_, "New Game"));
+  Draw(root_);
+
+  ASSERT_TRUE(root_->OnEvent(ftxui::Event::Return));
+  ASSERT_EQ(app_.GetScreen(), GameScreen::kMap);
+  EXPECT_FALSE(root_->OnEvent(ftxui::Event::Return));
+  EXPECT_EQ(app_.GetScreen(), GameScreen::kMap);
+}
