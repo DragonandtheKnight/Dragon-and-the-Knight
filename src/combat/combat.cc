@@ -1,9 +1,11 @@
 #include "combat/combat.h"
 
+#include <cstddef>
 #include <stdexcept>
 #include <vector>
 
 #include "card/effect_context.h"
+#include "card/target_type.h"
 #include "combat/enemy_skill_cards.h"
 
 Combat::Combat(Player& player, const std::vector<Enemy*>& slots)
@@ -98,6 +100,14 @@ bool Combat::UseCard(int card_index, int target_slot) {
       return false;
     }
   }
+  const std::vector<TargetType> target_types =
+      hand[card_index].GetEffectTargetTypes();
+  for (std::size_t i = 0; i < target_types.size(); ++i) {
+    if (hand[card_index].EffectUsesExplicitTargeting(i) &&
+        target_types[i] == TargetType::kSingleEnemy && target == nullptr) {
+      return false;
+    }
+  }
   current_ap_ -= cost;
   // The card leaves the hand before it resolves so an effect that changes the
   // hand cannot shift its index. It is already in the discard pile while it
@@ -110,6 +120,11 @@ bool Combat::UseCard(int card_index, int target_slot) {
   ctx.enemies = &enemies_;
   ctx.deck = &player_.GetDeck();
   ctx.combat = this;
+  ctx.caster_player = &player_;
+  ctx.target_player = &player_;
+  ctx.target_enemy = target;
+  ctx.player_targets = {&player_};
+  ctx.enemy_targets = enemies_;
   played.ApplyEffect(ctx);
   return true;
 }
@@ -126,6 +141,10 @@ void Combat::ResolveOneSkill(EnemySkill skill, int slot) {
   ctx.enemies = &enemies_;
   ctx.deck = nullptr;
   ctx.combat = this;
+  ctx.caster_enemy = target;
+  ctx.target_player = &player_;
+  ctx.player_targets = {&player_};
+  ctx.enemy_targets = enemies_;
   card->ApplyEffect(ctx);
 }
 

@@ -80,9 +80,8 @@ TEST(PlannedMulti, LethalEffectSkipsDeadTargetButContinuesOtherTargets) {
   EXPECT_EQ(e.GetShield(), 0);
   EXPECT_EQ(p.GetHp(), 25);
 }
-// These cases need the Combat owner to wire in shared targeting.
-TEST(PendingCombatIntegration,
-     DISABLED_InvalidLaterTargetLeavesEffectsApAndHandUnchanged) {
+// Combat integration cases for shared targeting.
+TEST(CombatIntegration, InvalidLaterTargetLeavesEffectsApAndHandUnchanged) {
   Player player("Knight", 30, 42);
   player.TakeDamage(10);
   Goblin enemy(1, 42);
@@ -158,8 +157,7 @@ class SharedSkillCombat : public Combat {
 
 }  // namespace
 
-TEST(PendingCombatIntegration,
-     DISABLED_EnemySkillUsesSharedEffectsWithTheCorrectRecipients) {
+TEST(CombatIntegration, EnemySkillUsesSharedEffectsWithTheCorrectRecipients) {
   Player player("Knight", 30, 42);
   player.AddShield(3);
   Goblin caster(1, 42);
@@ -182,8 +180,7 @@ TEST(PendingCombatIntegration,
   EXPECT_EQ(empty.GetShield(), 0);
 }
 
-TEST(PendingCombatIntegration,
-     DISABLED_CombatResolvesAllEnemiesWithoutASlotSelection) {
+TEST(CombatIntegration, CombatResolvesAllEnemiesWithoutASlotSelection) {
   Player player("Knight", 30, 42);
   Goblin first(1, 42);
   Goblin second(1, 43);

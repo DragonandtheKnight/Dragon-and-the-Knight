@@ -347,6 +347,7 @@ gtest_discover_tests(
 add_executable(combat_tests
     test/combat/combat_test.cc
     test/combat/combat_buff_test.cc
+    test/combat/combat_card_integration_test.cc
     test/combat/damage_player_effect_test.cc
     test/combat/heal_target_effect_test.cc
     test/combat/shield_target_effect_test.cc
@@ -356,6 +357,7 @@ add_executable(combat_tests
 )
 target_link_libraries(combat_tests PRIVATE
     combat
+    card_effects
     GTest::gtest_main
 )
 gtest_discover_tests(
