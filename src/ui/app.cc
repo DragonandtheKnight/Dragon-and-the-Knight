@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "ftxui/component/component.hpp"
+#include "ftxui/component/event.hpp"
 #include "ftxui/dom/elements.hpp"
 #include "level/level.h"
 #include "level/level_type.h"
@@ -32,8 +33,15 @@ namespace {
 // late.
 class ScreenHost : public ftxui::ComponentBase {
  public:
-  explicit ScreenHost(std::function<void()> before_render)
-      : before_render_(std::move(before_render)) {}
+  ScreenHost(std::function<void()> before_render,
+             std::function<bool()> accepts_input)
+      : before_render_(std::move(before_render)),
+        accepts_input_(std::move(accepts_input)) {}
+
+  bool OnEvent(ftxui::Event event) override {
+    // A transition has happened, but OnRender has yet to replace the screen.
+    return accepts_input_() && ComponentBase::OnEvent(std::move(event));
+  }
 
   ftxui::Element OnRender() override {
     before_render_();
@@ -42,6 +50,7 @@ class ScreenHost : public ftxui::ComponentBase {
 
  private:
   std::function<void()> before_render_;
+  std::function<bool()> accepts_input_;
 };
 
 }  // namespace
@@ -49,7 +58,9 @@ class ScreenHost : public ftxui::ComponentBase {
 App::App(std::function<void()> on_exit, uint32_t seed)
     : on_exit_(std::move(on_exit)),
       seeds_(seed),
-      root_(ftxui::Make<ScreenHost>([this] { ShowCurrentScreen(); })),
+      root_(ftxui::Make<ScreenHost>(
+          [this] { ShowCurrentScreen(); },
+          [this] { return shown_screen_ == state_machine_.GetScreen(); })),
       shown_screen_(state_machine_.GetScreen()) {
   root_->Add(MakeCurrentScreen());
 }

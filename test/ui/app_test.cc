@@ -162,8 +162,6 @@ TEST_F(AppTest, DeckOpensFromBattleAndReturnsToIt) {
   EXPECT_EQ(app_.GetScreen(), GameScreen::kBattle);
 }
 
-// A second key press can reach the old screen before the next redraw swaps it
-// out. The state machine ignores it, so the player stays on the main menu.
 TEST_F(AppTest, SecondEscapeBeforeRedrawIsIgnored) {
   OpenSettings();
   Draw(root_);
