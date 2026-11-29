@@ -104,3 +104,46 @@ jobs:
           name: ${{ env.PACKAGE }}
           path: dist/*
           if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [metadata, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dragon-and-the-knight-${{ needs.metadata.outputs.version }}-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish archives and SHA-256 checksums
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.metadata.outputs.version }}
+          PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
+        run: |
+          prefix="dragon-and-the-knight-$VERSION"
+          archives=(
+            "$prefix-linux-x64.tar.gz"
+            "$prefix-macos-arm64.tar.gz"
+            "$prefix-macos-x64.tar.gz"
+            "$prefix-windows-x64.zip"
+          )
+          for archive in "${archives[@]}"; do
+            if [[ ! -s "$archive" ]]; then
+              echo "::error::Missing or empty release archive: $archive"
+              exit 1
+            fi
+          done
+          sha256sum -- "${archives[@]}" > SHA256SUMS.txt
+          options=(--verify-tag --generate-notes)
+          if [[ "$PRERELEASE" == true ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$VERSION" "${options[@]}" -- "${archives[@]}" SHA256SUMS.txt
