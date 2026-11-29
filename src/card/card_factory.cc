@@ -7,12 +7,15 @@
 
 #include "card/block_effect.h"
 #include "card/card.h"
+#include "card/card_effect.h"
 #include "card/card_pool_eligibility.h"
 #include "card/card_rarity.h"
 #include "card/card_type.h"
 #include "card/damage_effect.h"
+#include "card/effect_context.h"
 #include "card/heal_effect.h"
 #include "card/target_type.h"
+#include "combat/combat.h"
 
 namespace {
 
@@ -24,6 +27,37 @@ struct CatalogEntry {
   Card (*create)();
   CardPoolEligibility eligibility;
 };
+
+class AddBuffEffect : public CardEffect {
+ public:
+  AddBuffEffect(Card tick, int rounds, TargetType target_type)
+      : CardEffect(target_type, true),
+        tick_(std::move(tick)),
+        rounds_(rounds) {}
+
+  void Apply(EffectContext& context) const override {
+    if (context.combat != nullptr) {
+      context.combat->GetBuff().AddBuff(tick_, rounds_);
+    }
+  }
+
+  std::unique_ptr<CardEffect> Clone() const override {
+    return std::make_unique<AddBuffEffect>(*this);
+  }
+
+ private:
+  Card tick_;
+  int rounds_;
+};
+
+Card MakeBuffCard(Card card, int rounds, std::unique_ptr<CardEffect> tick) {
+  const TargetType target_type = tick->GetTargetType();
+  Card tick_card = card;
+  tick_card.AddEffect(std::move(tick));
+  card.AddEffect(std::make_unique<AddBuffEffect>(std::move(tick_card), rounds,
+                                                 target_type));
+  return card;
+}
 
 constexpr CardPoolEligibility kStarterOnly{false, false};
 constexpr CardPoolEligibility kRewardAndShop{true, true};
@@ -39,6 +73,7 @@ constexpr CatalogEntry kCatalog[] = {
     {CardFactory::CreateShieldBash, kRewardAndShop},
     {CardFactory::CreateCleave, kRewardAndShop},
     {CardFactory::CreateFirstAid, kRewardAndShop},
+    {CardFactory::CreateContinuedHealing, kRewardAndShop},
     {CardFactory::CreateFortress, kRewardAndShop},
     {CardFactory::CreateExecution, kRewardAndShop},
     {CardFactory::CreateDragonsFury, kRewardAndShop},
@@ -150,6 +185,15 @@ Card CardFactory::CreateFirstAid() {
   card.AddEffect(std::make_unique<HealEffect>(kHealing, TargetType::kSelf));
   card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
   return card;
+}
+
+Card CardFactory::CreateContinuedHealing() {
+  constexpr int kHealing = 3;
+  constexpr int kRounds = 4;
+  Card card("Continued Healing", "Heal 3 HP each round for 4 rounds.",
+            CardRarity::kRare, CardType::kHeal, 2, kHealing);
+  return MakeBuffCard(std::move(card), kRounds,
+                      std::make_unique<HealEffect>(kHealing));
 }
 
 Card CardFactory::CreateFortress() {

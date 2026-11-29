@@ -92,7 +92,7 @@ add_library(card_effects STATIC
     src/card/effect_targets.cc
     src/card/heal_effect.cc
 )
-target_link_libraries(card_effects PUBLIC player)
+target_link_libraries(card_effects PUBLIC player PRIVATE combat)
 
 # Level and map library
 add_library(level_map STATIC
@@ -357,8 +357,8 @@ add_executable(combat_tests
     test/combat/skill_card_table_test.cc
 )
 target_link_libraries(combat_tests PRIVATE
-    combat
     card_effects
+    combat
     GTest::gtest_main
 )
 gtest_discover_tests(
