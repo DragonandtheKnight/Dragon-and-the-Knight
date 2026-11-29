@@ -221,6 +221,10 @@ add_dependencies(check_ui_headers
 # Testing
 # ============================================================
 
+# The game
+add_executable(dragon_and_the_knight src/main.cc)
+target_link_libraries(dragon_and_the_knight PRIVATE dragon_knight_ui)
+
 enable_testing()
 
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
