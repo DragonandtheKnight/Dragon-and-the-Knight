@@ -345,6 +345,7 @@ gtest_discover_tests(
 
 # Battle tests
 add_executable(combat_tests
+    test/combat/buff_cards_test.cc
     test/combat/combat_test.cc
     test/combat/combat_buff_test.cc
     test/combat/combat_card_integration_test.cc
