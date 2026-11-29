@@ -1,14 +1,31 @@
 name: Release
 
 on:
+  push:
+    tags:
+      - 'v[0-9]*'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Read the build version
+        id: version
+        run: bash scripts/release/version.sh >> "$GITHUB_OUTPUT"
+
   build:
-    name: Build Linux x64
+    name: Build Linux x64 (${{ needs.metadata.outputs.version }})
+    needs: metadata
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
