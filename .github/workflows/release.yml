@@ -52,7 +52,19 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Build and test Linux against glibc 2.17
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          MANYLINUX_IMAGE: quay.io/pypa/manylinux2014_x86_64@sha256:e41a4e96b1e908740d0664bcaba34455a81c7219f0c0b3e093abdc058a52f551
+        run: |
+          docker run --rm --platform linux/amd64 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace" \
+            --workdir /workspace --entrypoint /bin/bash \
+            "$MANYLINUX_IMAGE" scripts/release/build-linux.sh
+
       - name: Configure and build in Release mode
+        if: runner.os != 'Linux'
         shell: bash
         run: |
           options=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF)
@@ -64,6 +76,7 @@ jobs:
           cmake --build build --config Release --parallel 4
 
       - name: Run tests
+        if: runner.os != 'Linux'
         run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
       - name: Package the executable
