@@ -102,3 +102,42 @@ TEST(BuffCardsTest, DefensePotionGrantsFourShieldForFiveRounds) {
   combat.EndRound();
   EXPECT_EQ(player.GetShield(), 0);
 }
+
+TEST(BuffCardsTest, ContinuedDamageHitsAllLivingEnemiesForThreeRounds) {
+  const auto pool = CardFactory::GetRewardPool(CardRarity::kRare);
+  const Card* card = FindCard(pool, "Continued Damage");
+  ASSERT_NE(card, nullptr);
+  EXPECT_EQ(card->GetType(), CardType::kAttack);
+
+  Player player("Knight", 100, kSeed);
+  Goblin first(1, kSeed);
+  Goblin second(1, kSeed + 1);
+  Goblin weakened(1, kSeed + 2);
+  weakened.TakeDamage(weakened.GetHp() - 2);
+  EmptyEnemy empty(0, kSeed + 3);
+  SilentSkillCombat combat(player, {&first, &empty, &second, &weakened});
+  player.GetDeck().AddCard(*card);
+  combat.StartBattle();
+
+  const int first_hp = first.GetHp();
+  const int second_hp = second.GetHp();
+  ASSERT_TRUE(combat.UseCard(0, -1));
+  EXPECT_EQ(combat.GetCurrentAp(), 1);
+  EXPECT_EQ(first.GetHp(), first_hp);
+  EXPECT_EQ(second.GetHp(), second_hp);
+  EXPECT_EQ(weakened.GetHp(), 2);
+  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Continued Damage"), 3);
+
+  for (int round = 1; round <= 3; ++round) {
+    combat.EndRound();
+    EXPECT_EQ(first.GetHp(), first_hp - 3 * round);
+    EXPECT_EQ(second.GetHp(), second_hp - 3 * round);
+    EXPECT_FALSE(weakened.IsAlive());
+    EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Continued Damage"),
+              3 - round);
+  }
+
+  combat.EndRound();
+  EXPECT_EQ(first.GetHp(), first_hp - 9);
+  EXPECT_EQ(second.GetHp(), second_hp - 9);
+}
