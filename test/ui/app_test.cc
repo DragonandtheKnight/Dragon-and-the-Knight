@@ -150,6 +150,9 @@ TEST_F(AppTest, FirstPathStartsABattle) {
   EXPECT_EQ(app_.GetScreen(), GameScreen::kBattle);
   EXPECT_TRUE(Shows(root_, "End Turn"));
   EXPECT_TRUE(Shows(root_, "3/10"));
+  EXPECT_TRUE(Shows(root_, "Strike"));
+  EXPECT_TRUE(Shows(root_, "Defend"));
+  EXPECT_FALSE(Shows(root_, "No cards left"));
 }
 
 TEST_F(AppTest, DeckOpensFromBattleAndReturnsToIt) {
