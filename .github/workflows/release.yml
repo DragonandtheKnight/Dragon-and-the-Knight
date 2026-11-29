@@ -79,6 +79,26 @@ jobs:
             tar -czf "dist/$PACKAGE.tar.gz" -C stage "$PACKAGE"
           fi
 
+      - name: Verify the packaged files
+        shell: bash
+        run: |
+          extension=tar.gz
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            extension=zip
+          fi
+          mkdir verify
+          (
+            cd verify
+            cmake -E tar xf "../dist/$PACKAGE.$extension"
+          )
+          executable="verify/$PACKAGE/${BINARY##*/}"
+          test -s "$executable"
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            test -x "$executable"
+          fi
+          cmp "$BINARY" "$executable"
+          cmp lib/ftxui/LICENSE "verify/$PACKAGE/FTXUI-LICENSE.txt"
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.PACKAGE }}
