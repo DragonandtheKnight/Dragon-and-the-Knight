@@ -12,6 +12,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-metadata:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test release tag parsing
+        run: bash test/release/version_test.sh
+
   googletest:
     runs-on: ubuntu-latest
     steps:
