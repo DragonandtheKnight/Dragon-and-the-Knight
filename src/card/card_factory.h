@@ -18,6 +18,7 @@ class CardFactory {
   static Card CreateCleave();
   static Card CreateFirstAid();
   static Card CreateContinuedHealing();
+  static Card CreateDefensePotion();
   static Card CreateFortress();
   static Card CreateExecution();
   static Card CreateDragonsFury();
