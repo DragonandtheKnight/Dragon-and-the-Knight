@@ -165,10 +165,13 @@ target_sources(dragon_knight_run
     FILES
         src/game/game.h
 )
-target_link_libraries(dragon_knight_run PUBLIC
-    combat
-    level_map
-    dragon_knight_game
+target_link_libraries(dragon_knight_run
+    PUBLIC
+        combat
+        level_map
+        dragon_knight_game
+    PRIVATE
+        card_effects
 )
 
 # UI library
