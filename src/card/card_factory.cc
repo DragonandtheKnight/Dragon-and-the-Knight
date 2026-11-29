@@ -75,6 +75,7 @@ constexpr CatalogEntry kCatalog[] = {
     {CardFactory::CreateFirstAid, kRewardAndShop},
     {CardFactory::CreateContinuedHealing, kRewardAndShop},
     {CardFactory::CreateDefensePotion, kRewardAndShop},
+    {CardFactory::CreateContinuedDamage, kRewardAndShop},
     {CardFactory::CreateFortress, kRewardAndShop},
     {CardFactory::CreateExecution, kRewardAndShop},
     {CardFactory::CreateDragonsFury, kRewardAndShop},
@@ -204,6 +205,17 @@ Card CardFactory::CreateDefensePotion() {
             CardRarity::kRare, CardType::kDefense, 2, kShield);
   return MakeBuffCard(std::move(card), kRounds,
                       std::make_unique<BlockEffect>(kShield));
+}
+
+Card CardFactory::CreateContinuedDamage() {
+  constexpr int kDamage = 3;
+  constexpr int kRounds = 3;
+  Card card("Continued Damage",
+            "Deal 3 damage to all enemies each round for 3 rounds.",
+            CardRarity::kRare, CardType::kAttack, 2, kDamage);
+  return MakeBuffCard(
+      std::move(card), kRounds,
+      std::make_unique<DamageEffect>(kDamage, TargetType::kAllEnemies));
 }
 
 Card CardFactory::CreateFortress() {

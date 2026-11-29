@@ -178,6 +178,8 @@ void Combat::EndRound() {
   ctx.enemies = &enemies_;
   ctx.deck = &player_.GetDeck();
   ctx.combat = this;
+  ctx.caster_player = &player_;
+  ctx.enemy_targets = enemies_;
   current_ap_ += next_ap_;
   if (current_ap_ > player_.GetMaxEnergy()) {
     current_ap_ = player_.GetMaxEnergy();
