@@ -73,6 +73,19 @@ We hold regular standup meetings to share progress, plan the next tasks, and dis
 
 **[Standup Meetings](https://github.com/DragonandtheKnight/Standup-Meetings)**
 
+## Releases
+
+Download the archive for your platform from [GitHub Releases](https://github.com/DragonandtheKnight/Dragon-and-the-Knight/releases). Extract it and run `dragon_and_the_knight` (or `dragon_and_the_knight.exe` on Windows) in a terminal. Each release includes SHA-256 checksums and builds for Linux x64 (Ubuntu 24.04), macOS Apple Silicon and Intel, and Windows x64.
+
+To publish, tag the commit you want to release and push the tag to GitHub:
+
+```sh
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin refs/tags/v1.0.0
+```
+
+The Release workflow builds and tests every platform before publishing. Tags such as `v1.0.0-rc.1` create prereleases. Once the workflow is on the default branch, you can also run **Release** manually from the Actions tab to produce downloadable test builds without publishing a release.
+
 ## Testing
 
 We follow **Test-Driven Development (TDD)** for this project. All test code is located in the `/test` directory.
