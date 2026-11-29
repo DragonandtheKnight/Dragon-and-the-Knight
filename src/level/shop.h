@@ -13,6 +13,8 @@ class Shop : public Level {
   void DisplayCards() const;
   bool Buy(Player& player, int index);
   bool Sell(Player& player, int index);
+  const std::vector<Card>& GetCards() const;
+  const std::vector<int>& GetPrices() const;
 
   // confirmation path for a full eight card deck.
   bool ConfirmExchange(Player& player, int shop_index, int deck_index);

@@ -11,11 +11,16 @@
 Event::Event(int id, Rng& rng)
     : Level(id, LevelType::kEvent, false), rng_(rng) {}
 
+// The UI shows the event through GetDescription and GetChoices. Printing here
+// would draw over the full-screen UI.
 void Event::Enter(Player& player) {
   (void)player;
   GenerateEvent();
-  DisplayChoices();
 }
+
+const std::string& Event::GetDescription() const { return description_; }
+
+const std::vector<std::string>& Event::GetChoices() const { return choices_; }
 
 void Event::GenerateEvent() {
   event_id_ = rng_.UniformInt(0, 2);

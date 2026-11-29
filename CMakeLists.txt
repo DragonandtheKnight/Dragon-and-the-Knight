@@ -109,6 +109,9 @@ add_library(level_map STATIC
     src/level/entertainment.cc
     src/level/entertainment.h
 
+    src/level/combat_level.cc
+    src/level/combat_level.h
+
     src/map/floor_map.cc
     src/map/floor_map.h
 )
@@ -151,16 +154,43 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(combat PRIVATE -Wswitch)
 endif()
 
+# One run: the knight, the floors and what happens on them
+add_library(dragon_knight_run STATIC)
+target_sources(dragon_knight_run
+    PRIVATE
+        src/game/game.cc
+    PUBLIC
+    FILE_SET HEADERS
+    BASE_DIRS src
+    FILES
+        src/game/game.h
+)
+target_link_libraries(dragon_knight_run PUBLIC
+    combat
+    level_map
+    dragon_knight_game
+)
+
 # UI library
-# Screens whose headers are listed but whose .cc is not yet here wait for game
-# classes (Card, FloorMap, Battle, Shop). Verifying the header set still
-# compiles every header on its own, so a broken declaration fails the build.
+# Verifying the header set compiles every header on its own.
 add_library(dragon_knight_ui STATIC)
 target_sources(dragon_knight_ui
     PRIVATE
+        src/ui/app.cc
+        src/ui/battle_screen.cc
+        src/ui/exchange_card_screen.cc
+        src/ui/floor_transition_screen.cc
         src/ui/game_over_screen.cc
+        src/ui/inventory_screen.cc
+        src/ui/load_game_screen.cc
+        src/ui/loot_screen.cc
         src/ui/main_menu_screen.cc
+        src/ui/map_lines.cc
+        src/ui/map_screen.cc
+        src/ui/new_game_screen.cc
+        src/ui/node_event_screen.cc
         src/ui/settings_screen.cc
+        src/ui/shop_screen.cc
         src/ui/widgets.cc
     PUBLIC
     FILE_SET HEADERS
@@ -170,6 +200,11 @@ target_sources(dragon_knight_ui
         src/ui/battle_screen.h
         src/ui/exchange_card_screen.h
         src/ui/game_over_screen.h
+        src/ui/map_lines.h
+        src/ui/node_event_screen.h
+        src/ui/floor_transition_screen.h
+        src/ui/load_game_screen.h
+        src/ui/new_game_screen.h
         src/ui/inventory_screen.h
         src/ui/loot_screen.h
         src/ui/main_menu_screen.h
@@ -179,6 +214,7 @@ target_sources(dragon_knight_ui
         src/ui/widgets.h
 )
 target_link_libraries(dragon_knight_ui PUBLIC
+    dragon_knight_run
     dragon_knight_game
     level_map
     ftxui::component
@@ -196,6 +232,10 @@ add_dependencies(check_ui_headers
 # ============================================================
 # Testing
 # ============================================================
+
+# The game
+add_executable(dragon_and_the_knight src/main.cc)
+target_link_libraries(dragon_and_the_knight PRIVATE dragon_knight_ui)
 
 enable_testing()
 
@@ -382,11 +422,37 @@ gtest_discover_tests(
     DISCOVERY_MODE PRE_TEST
 )
 
+# Run tests
+add_executable(game_run_tests
+    test/game/game_test.cc
+)
+target_link_libraries(game_run_tests PRIVATE
+    dragon_knight_run
+    GTest::gtest_main
+)
+gtest_discover_tests(
+    game_run_tests
+    TEST_PREFIX "run."
+    DISCOVERY_MODE PRE_TEST
+)
+
 # UI tests
 add_executable(dragon_knight_tests
+    test/ui/app_test.cc
+    test/ui/battle_screen_test.cc
+    test/ui/exchange_card_screen_test.cc
+    test/ui/floor_transition_screen_test.cc
     test/ui/game_over_screen_test.cc
+    test/ui/inventory_screen_test.cc
+    test/ui/load_game_screen_test.cc
+    test/ui/loot_screen_test.cc
     test/ui/main_menu_screen_test.cc
+    test/ui/map_lines_test.cc
+    test/ui/map_screen_test.cc
+    test/ui/new_game_screen_test.cc
+    test/ui/node_event_screen_test.cc
     test/ui/settings_screen_test.cc
+    test/ui/shop_screen_test.cc
     test/ui/widgets_test.cc
 )
 target_include_directories(dragon_knight_tests PRIVATE test)

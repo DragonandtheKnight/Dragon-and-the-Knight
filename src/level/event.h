@@ -14,6 +14,10 @@ class Event : public Level {
   void GenerateEvent();
   void DisplayChoices() const;
   void ApplyChoice(Player& player, int choice);
+  // Empty before GenerateEvent. The choices are also empty after a choice is
+  // applied.
+  const std::string& GetDescription() const;
+  const std::vector<std::string>& GetChoices() const;
 
  private:
   Rng& rng_;

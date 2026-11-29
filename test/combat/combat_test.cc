@@ -233,6 +233,24 @@ TEST(CombatStartBattleTest, IntentsAreReadyAfterStart) {
   EXPECT_EQ(combat.GetNextAct(3), EnemySkill::kAlreadyDead);
 }
 
+TEST(CombatStartBattleTest, NextActCardDescribesTheIntent) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+
+  std::vector<Enemy*> slots = {&goblin, &empty, &empty, &empty};
+  Combat combat(player, slots);
+  FillDeck(player, 10);
+
+  combat.StartBattle();
+
+  const Card* card = combat.GetNextActCard(0);
+  ASSERT_NE(card, nullptr);
+  EXPECT_EQ(card->GetName(), "Goblin hit");
+  EXPECT_EQ(card->GetDescription(), "Deals 5 damage to the player.");
+  EXPECT_EQ(combat.GetNextActCard(1), nullptr);
+}
+
 TEST(CombatStartBattleTest, GrantsTheDefaultApOnTheFirstRound) {
   Player player("Knight", 100, kSeed);
   EmptyEnemy empty(0, kSeed);

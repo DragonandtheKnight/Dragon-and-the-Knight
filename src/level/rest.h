@@ -8,6 +8,7 @@ class Rest : public Level {
 
   void Enter(Player& player) override;
   void HealPlayer(Player& player);
+  int GetHealAmount() const;
 
  private:
   int heal_amount_;

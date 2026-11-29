@@ -1,0 +1,149 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Read the build version
+        id: version
+        run: bash scripts/release/version.sh >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: metadata
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-24.04
+            binary: build/dragon_and_the_knight
+          - platform: macos-arm64
+            runner: macos-15
+            binary: build/dragon_and_the_knight
+          - platform: macos-x64
+            runner: macos-15-intel
+            binary: build/dragon_and_the_knight
+          - platform: windows-x64
+            runner: windows-2022
+            binary: build/Release/dragon_and_the_knight.exe
+    env:
+      PACKAGE: dragon-and-the-knight-${{ needs.metadata.outputs.version }}-${{ matrix.platform }}
+      BINARY: ${{ matrix.binary }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Configure and build in Release mode
+        shell: bash
+        run: |
+          options=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF)
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export CXXFLAGS="${CXXFLAGS:-} /utf-8"
+            options+=(-G 'Visual Studio 17 2022' -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded)
+          fi
+          cmake -S . -B build "${options[@]}"
+          cmake --build build --config Release --parallel 4
+
+      - name: Run tests
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
+      - name: Package the executable
+        shell: bash
+        run: |
+          mkdir -p "stage/$PACKAGE" dist
+          cp "$BINARY" "stage/$PACKAGE/"
+          cp lib/ftxui/LICENSE "stage/$PACKAGE/FTXUI-LICENSE.txt"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cd stage
+            cmake -E tar cf "../dist/$PACKAGE.zip" --format=zip "$PACKAGE"
+          else
+            tar -czf "dist/$PACKAGE.tar.gz" -C stage "$PACKAGE"
+          fi
+
+      - name: Verify the packaged files
+        shell: bash
+        run: |
+          extension=tar.gz
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            extension=zip
+          fi
+          mkdir verify
+          (
+            cd verify
+            cmake -E tar xf "../dist/$PACKAGE.$extension"
+          )
+          executable="verify/$PACKAGE/${BINARY##*/}"
+          test -s "$executable"
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            test -x "$executable"
+          fi
+          cmp "$BINARY" "$executable"
+          cmp lib/ftxui/LICENSE "verify/$PACKAGE/FTXUI-LICENSE.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PACKAGE }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [metadata, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dragon-and-the-knight-${{ needs.metadata.outputs.version }}-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish archives and SHA-256 checksums
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.metadata.outputs.version }}
+          PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
+        run: |
+          prefix="dragon-and-the-knight-$VERSION"
+          archives=(
+            "$prefix-linux-x64.tar.gz"
+            "$prefix-macos-arm64.tar.gz"
+            "$prefix-macos-x64.tar.gz"
+            "$prefix-windows-x64.zip"
+          )
+          for archive in "${archives[@]}"; do
+            if [[ ! -s "$archive" ]]; then
+              echo "::error::Missing or empty release archive: $archive"
+              exit 1
+            fi
+          done
+          sha256sum -- "${archives[@]}" > SHA256SUMS.txt
+          options=(--verify-tag --generate-notes)
+          if [[ "$PRERELEASE" == true ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$VERSION" "${options[@]}" -- "${archives[@]}" SHA256SUMS.txt
