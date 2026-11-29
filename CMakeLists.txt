@@ -283,10 +283,11 @@ endif()
 
 add_card_tdd(player_factory ON test/card/card_factory_test.cc)
 
+add_card_tdd(initial_deck ON test/card/initial_deck_test.cc)
+add_card_tdd(price ON test/card/card_price_test.cc)
+add_card_tdd(pool ON test/card/card_pool_test.cc)
+
 # Planned API modules are independently opt-in.
-add_card_tdd(initial_deck OFF test/card/initial_deck_test.cc)
-add_card_tdd(price OFF test/card/card_price_test.cc)
-add_card_tdd(pool OFF test/card/card_pool_test.cc)
 add_card_tdd(poison OFF test/card/poison_effect_test.cc)
 add_card_tdd(bleeding OFF test/card/bleeding_effect_test.cc)
 add_card_tdd(hot OFF test/card/hot_effect_test.cc)

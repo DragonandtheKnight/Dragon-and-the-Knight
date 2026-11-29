@@ -8,20 +8,45 @@
 #include <utility>
 #include <vector>
 
+#include "card/card_rarity.h"
 #include "card/effect_context.h"
+
+namespace {
+
+int DefaultCardPrice(CardRarity rarity) {
+  switch (rarity) {
+    case CardRarity::kRare:
+      return 50;
+    case CardRarity::kVeryRare:
+      return 80;
+    case CardRarity::kEpic:
+      return 120;
+    case CardRarity::kCommon:
+      return 20;
+  }
+  return 20;
+}
+
+}  // namespace
 
 Card::Card(std::string name, std::string description, CardRarity rarity,
            CardType type, int cost, int value)
+    : Card(std::move(name), std::move(description), rarity, type, cost, value,
+           DefaultCardPrice(rarity)) {}
+
+Card::Card(std::string name, std::string description, CardRarity rarity,
+           CardType type, int cost, int value, int price)
     : name_(std::move(name)),
       description_(std::move(description)),
       rarity_(rarity),
       type_(type),
       cost_(cost),
-      value_(value) {}
+      value_(value),
+      price_(price) {}
 
 Card::Card(const Card& other)
     : Card(other.name_, other.description_, other.rarity_, other.type_,
-           other.cost_, other.value_) {
+           other.cost_, other.value_, other.price_) {
   effects_.reserve(other.effects_.size());
   for (const auto& effect : other.effects_) {
     AddEffect(effect->Clone());
@@ -45,6 +70,8 @@ std::string Card::GetDescription() const { return description_; }
 CardRarity Card::GetRarity() const { return rarity_; }
 
 int Card::GetCost() const { return cost_; }
+
+int Card::GetPrice() const { return price_; }
 
 CardType Card::GetType() const { return type_; }
 

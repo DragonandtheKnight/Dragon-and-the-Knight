@@ -18,6 +18,8 @@ class Card {
  public:
   Card(std::string name, std::string description, CardRarity rarity,
        CardType type, int cost, int value);
+  Card(std::string name, std::string description, CardRarity rarity,
+       CardType type, int cost, int value, int price);
   Card(const Card& other);
   Card& operator=(const Card& other);
   Card(Card&& other) noexcept = default;
@@ -28,6 +30,7 @@ class Card {
   std::string GetDescription() const;
   CardRarity GetRarity() const;
   int GetCost() const;
+  int GetPrice() const;
   CardType GetType() const;
   int GetValue() const;
 
@@ -52,5 +55,6 @@ class Card {
   CardType type_;
   int cost_;
   int value_;
+  int price_;
   std::vector<std::unique_ptr<CardEffect>> effects_;
 };
