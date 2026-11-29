@@ -23,7 +23,7 @@ TEST(PlannedStatus, SourceDeathRemovesOnlyItsDotsAcrossTargets) {
   StatusManager m;
   m.AddPoison(a, x, 3, 2);
   m.AddPoison(b, x, 5, 2);
-  m.AddBleeding(a, y, 4, 2, BleedingMode::kShieldFirst, 0);
+  m.AddBleeding(a, y, 4, 2, 0);
   a.TakeDamage(100);
   m.OnDeath(a);
   EXPECT_EQ(m.Count(x), 1u);
@@ -49,7 +49,7 @@ TEST(PlannedStatus, FifoLethalPoisonStopsLaterBleedAndPreventsAction) {
   t.AddShield(10);
   StatusManager m;
   m.AddPoison(s, t, 30, 1);
-  m.AddBleeding(s, t, 5, 1, BleedingMode::kShieldFirst, 0);
+  m.AddBleeding(s, t, 5, 1, 0);
   EXPECT_FALSE(m.OnTurnStart(t));
   EXPECT_EQ(t.GetHp(), 0);
   EXPECT_EQ(t.GetShield(), 10);
@@ -60,7 +60,7 @@ TEST(PlannedStatus, EarlierBleedExecutesBeforeLethalPoison) {
   Goblin t(1, 42);
   t.AddShield(10);
   StatusManager m;
-  m.AddBleeding(s, t, 5, 1, BleedingMode::kShieldFirst, 0);
+  m.AddBleeding(s, t, 5, 1, 0);
   m.AddPoison(s, t, 30, 1);
   EXPECT_FALSE(m.OnTurnStart(t));
   EXPECT_EQ(t.GetShield(), 5);
@@ -109,7 +109,7 @@ TEST(PlannedStatus, DeathClearsAllThreeStatusesOnlyOnTheDeadRecipient) {
   Goblin dead(1, 43), living(1, 44);
   StatusManager manager;
   manager.AddPoison(source, dead, 2, 3);
-  manager.AddBleeding(source, dead, 2, 3, BleedingMode::kShieldFirst, 0);
+  manager.AddBleeding(source, dead, 2, 3, 0);
   manager.AddHot(source, dead, 2, 3);
   manager.AddPoison(source, living, 2, 3);
   ASSERT_EQ(manager.Count(dead), 3u);
@@ -130,7 +130,7 @@ TEST(PlannedStatus, SkipsDeadAndEmptyRecipientsAtRegistration) {
   StatusManager manager;
   for (Enemy* target : std::vector<Enemy*>{&dead, &empty}) {
     manager.AddPoison(source, *target, 2, 2);
-    manager.AddBleeding(source, *target, 2, 2, BleedingMode::kShieldFirst, 0);
+    manager.AddBleeding(source, *target, 2, 2, 0);
     manager.AddHot(source, *target, 2, 2);
     EXPECT_EQ(manager.Count(*target), 0u);
     EXPECT_EQ(target->GetHp(), 0);
@@ -202,15 +202,13 @@ TEST(PlannedStatus, RejectsInvalidBleedingAmountOrDuration) {
   StatusManager manager;
   for (int invalid : {0, -1}) {
     try {
-      manager.AddBleeding(source, target, invalid, 2,
-                          BleedingMode::kShieldFirst, 0);
+      manager.AddBleeding(source, target, invalid, 2, 0);
     } catch (const std::invalid_argument&) {
       // Either rejection style must leave the recipient unchanged.
     }
     EXPECT_EQ(manager.Count(target), 0u);
     try {
-      manager.AddBleeding(source, target, 3, invalid,
-                          BleedingMode::kShieldFirst, 0);
+      manager.AddBleeding(source, target, 3, invalid, 0);
     } catch (const std::invalid_argument&) {
     }
     EXPECT_EQ(manager.Count(target), 0u);
@@ -218,24 +216,19 @@ TEST(PlannedStatus, RejectsInvalidBleedingAmountOrDuration) {
   }
 }
 
-TEST(PlannedStatus, RejectsOutOfRangeSplitParameters) {
+TEST(PlannedStatus, RejectsDirectHpDamageOutsideTotalDamage) {
   Player source("P", 30, 42);
   Goblin target(1, 43);
+  target.AddShield(5);
   StatusManager manager;
-  for (double ratio : {-0.25, 1.25}) {
-    try {
-      manager.AddBleeding(source, target, 4, 2, BleedingMode::kRatioSplit,
-                          ratio);
-    } catch (const std::invalid_argument&) {
-    }
-    EXPECT_EQ(manager.Count(target), 0u);
-  }
   for (int direct_hp : {-1, 5}) {
     try {
-      manager.AddBleeding(source, target, 4, 2, BleedingMode::kFixedSplit,
-                          direct_hp);
+      manager.AddBleeding(source, target, 4, 2, direct_hp);
     } catch (const std::invalid_argument&) {
     }
     EXPECT_EQ(manager.Count(target), 0u);
+    manager.OnTurnStart(target);
+    EXPECT_EQ(target.GetHp(), 30);
+    EXPECT_EQ(target.GetShield(), 5);
   }
 }
