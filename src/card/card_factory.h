@@ -11,6 +11,15 @@ class CardFactory {
   static Card CreateDefend();
   static Card CreateLifeDrain();
   static Card CreateWhirlwind();
+  static Card CreateHeavyStrike();
+  static Card CreateRecovery();
+  static Card CreateGuard();
+  static Card CreateShieldBash();
+  static Card CreateCleave();
+  static Card CreateFirstAid();
+  static Card CreateFortress();
+  static Card CreateExecution();
+  static Card CreateDragonsFury();
 
   static std::vector<Card> CreateInitialDeck();
   static std::vector<Card> GetRewardPool();
