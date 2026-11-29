@@ -164,6 +164,7 @@ target_link_libraries(dragon_knight_run PUBLIC
 add_library(dragon_knight_ui STATIC)
 target_sources(dragon_knight_ui
     PRIVATE
+        src/ui/app.cc
         src/ui/battle_screen.cc
         src/ui/exchange_card_screen.cc
         src/ui/floor_transition_screen.cc
