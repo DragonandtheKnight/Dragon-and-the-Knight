@@ -105,6 +105,32 @@ TEST(RenderCardTest, ShowsTheRarity) {
   }
 }
 
+TEST(RenderCardTest, LongDescriptionKeepsItsLastLineAndRarity) {
+  Card card("Dragon's Fury",
+            "Deal 15 damage to all enemies, then gain 10 shield.",
+            CardRarity::kEpic, CardType::kAttack, 3, 15);
+
+  const ftxui::Screen screen = Draw(RenderCard(card, 1, false));
+  const auto tail = FindText(screen, "shield.");
+  const auto rarity = FindText(screen, "Epic");
+  ASSERT_TRUE(tail.has_value());
+  ASSERT_TRUE(rarity.has_value());
+  EXPECT_LT(tail->y, rarity->y);
+}
+
+TEST(RenderCardTest, TallDescriptionCannotDisplaceRarity) {
+  Card card("Guard", "First line\nSecond line\nThird line\nFourth line\n"
+                     "Fifth line\nSixth line\nSeventh line\nEighth line\n"
+                     "Ninth line\nTenth line",
+            CardRarity::kVeryRare, CardType::kDefense, 2, 12);
+
+  const ftxui::Screen screen = Draw(RenderCard(card, 1, false));
+  const auto rarity = FindText(screen, "Very Rare");
+  ASSERT_TRUE(rarity.has_value());
+  EXPECT_EQ(screen.CellAt(0, rarity->y + 1).character, "\u2570");
+  EXPECT_FALSE(FindText(screen, "Tenth line").has_value());
+}
+
 TEST(RenderCardTest, BorderTakesTheRarityColor) {
   Card common("Strike", "Deal 6 damage.", CardRarity::kCommon,
               CardType::kAttack, 1, 6);
@@ -142,6 +168,31 @@ TEST(RenderCardTest, CostDotsStayOrangeOnAColoredBorder) {
   ASSERT_EQ(screen.CellAt(4, 0).character, "\u25CF");
   EXPECT_EQ(screen.CellAt(4, 0).foreground_color,
             ftxui::Color(ftxui::Color::Orange1));
+}
+
+TEST(RenderCardTest, ApColorIsConfinedToTheCostDots) {
+  Card card("Strike", "Deal damage.", CardRarity::kRare, CardType::kAttack,
+            3, 5);
+
+  for (bool selected : {false, true}) {
+    const ftxui::Screen screen = Draw(RenderCard(card, 1, selected));
+    const auto orange = ftxui::Color(ftxui::Color::Orange1);
+    int dots = 0;
+    int spill = 0;
+    for (int y = 0; y < screen.dimy(); ++y) {
+      for (int x = 0; x < screen.dimx(); ++x) {
+        const auto& cell = screen.CellAt(x, y);
+        if (y == 0 && cell.character == "\u25CF") {
+          EXPECT_EQ(cell.foreground_color, orange);
+          ++dots;
+        } else if (cell.foreground_color == orange) {
+          ++spill;
+        }
+      }
+    }
+    EXPECT_EQ(dots, 3);
+    EXPECT_EQ(spill, 0) << "selected=" << selected;
+  }
 }
 
 TEST(RenderApDotsTest, FillsCurrentAndLeavesTheRestHollow) {
