@@ -42,7 +42,8 @@ ftxui::Component MakeLootScreen(int gold_reward,
   for (int index = 0; index < kMaxChoices; ++index) {
     ftxui::Component button = DrawnButton(
         [&card_choices, index](bool focused) {
-          return RenderCard(card_choices[index], index + 1, focused);
+          return RenderCard(card_choices[index], index + 1, focused,
+                            CardLayout::kOffers);
         },
         [take, index] { take(index); });
     card_buttons.push_back(ftxui::Maybe(button, [&card_choices, index] {

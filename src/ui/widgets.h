@@ -19,8 +19,11 @@ ftxui::Element RenderStatusBar(const Player& player,
                                const std::string& location,
                                const std::string& progress);
 
+enum class CardLayout { kStandard, kBattle, kOffers };
+
 // The cost is drawn as AP dots in the border and the rarity on the last line.
-ftxui::Element RenderCard(const Card& card, int number, bool selected);
+ftxui::Element RenderCard(const Card& card, int number, bool selected,
+                         CardLayout layout = CardLayout::kStandard);
 
 // A filled dot for each of filled action points, then a hollow dot for each
 // point up to total.

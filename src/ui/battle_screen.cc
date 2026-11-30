@@ -192,7 +192,8 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
         [hand, &combat, state, index](bool focused) {
           const Card& card = (*hand)[index];
           ftxui::Element box = RenderCard(
-              card, index + 1, focused || state->targeting_card == index);
+              card, index + 1, focused || state->targeting_card == index,
+              CardLayout::kBattle);
           return card.GetCost() <= combat.GetCurrentAp() ? box
                                                          : box | ftxui::dim;
         },
