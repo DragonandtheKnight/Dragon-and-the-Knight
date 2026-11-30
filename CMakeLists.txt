@@ -137,7 +137,10 @@ target_link_libraries(deck_tests PRIVATE deck GTest::gtest_main)
 gtest_discover_tests(deck_tests TEST_PREFIX "deck." DISCOVERY_MODE PRE_TEST)
 
 # Level and map tests
-add_executable(level_map_tests test/map/floor_map_test.cc)
+add_executable(level_map_tests
+    test/map/floor_map_test.cc
+    test/map/floor_map_encounter_test.cc
+)
 target_link_libraries(level_map_tests PRIVATE level_map GTest::gtest_main)
 gtest_discover_tests(level_map_tests DISCOVERY_MODE PRE_TEST)
 
