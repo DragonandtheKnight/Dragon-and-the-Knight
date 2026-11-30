@@ -1,0 +1,300 @@
+#include "ui/battle_screen.h"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "card/card.h"
+#include "combat/combat.h"
+#include "enemy/empty_enemy.h"
+#include "enemy/enemy.h"
+#include "enemy/enemy_skill.h"
+#include "enemy/goblin.h"
+#include "enemy/slime.h"
+#include "ftxui/component/component_base.hpp"
+#include "ftxui/component/event.hpp"
+#include "ftxui/screen/color.hpp"
+#include "ftxui/screen/screen.hpp"
+#include "gtest/gtest.h"
+#include "player/player.h"
+#include "ui/screen_text.h"
+#include "ui/test_cards.h"
+
+namespace {
+
+struct Play {
+  int card;
+  int target;
+};
+
+class BattleScreenTest : public testing::Test {
+ protected:
+  BattleScreenTest()
+      : player_("Knight", 50, 3),
+        goblin_(1, 1),
+        slime_(1, 2),
+        empty_a_(1, 0),
+        empty_b_(1, 0),
+        combat_(player_, {&goblin_, &slime_, &empty_a_, &empty_b_}) {
+    for (const Card& card : TestDeck()) {
+      player_.GetDeck().AddCard(card);
+    }
+    combat_.StartBattle();
+    BattleScreenActions actions;
+    actions.on_play_card = [this](int card, int target) {
+      plays_.push_back({card, target});
+    };
+    actions.on_end_turn = [this] { ++end_turns_; };
+    actions.on_open_deck = [this] { ++deck_opens_; };
+    screen_ = MakeBattleScreen(player_, combat_, 2, std::move(actions));
+  }
+
+  // The hand index of the first card named name, or -1.
+  int HandIndexOf(const std::string& name) const {
+    const std::vector<Card>& hand = player_.GetDeck().GetHand();
+    for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
+      if (hand[i].GetName() == name) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  Player player_;
+  Goblin goblin_;
+  Slime slime_;
+  EmptyEnemy empty_a_;
+  EmptyEnemy empty_b_;
+  Combat combat_;
+  std::vector<Play> plays_;
+  int end_turns_ = 0;
+  int deck_opens_ = 0;
+  ftxui::Component screen_;
+};
+
+}  // namespace
+
+TEST_F(BattleScreenTest, ShowsTheKnightTheEnemiesAndTheAp) {
+  EXPECT_TRUE(Shows(screen_, "Battle"));
+  EXPECT_TRUE(Shows(screen_, "Floor 2"));
+  EXPECT_TRUE(Shows(screen_, "Goblin"));
+  EXPECT_TRUE(Shows(screen_, "Slime"));
+  EXPECT_TRUE(Shows(screen_, "HP 50/50"));
+  EXPECT_TRUE(Shows(screen_, "3/10"));
+  EXPECT_TRUE(Shows(screen_, "+3"));
+  EXPECT_TRUE(Shows(screen_, "End Turn"));
+}
+
+// Intent names wrap, so this looks for a single word of "Goblin hit".
+TEST_F(BattleScreenTest, ShowsTheIntentOfEachEnemy) {
+  EXPECT_TRUE(Shows(screen_, "hit"));
+}
+
+// A level 1 goblin always hits for 5, so its card text is known.
+TEST_F(BattleScreenTest, ShowsWhatTheIntentDoes) {
+  EXPECT_TRUE(Shows(screen_, "Deals"));
+  EXPECT_TRUE(Shows(screen_, "damage"));
+}
+
+TEST_F(BattleScreenTest, ShowsEveryCardInHand) {
+  for (const Card& card : player_.GetDeck().GetHand()) {
+    EXPECT_TRUE(Shows(screen_, card.GetName())) << card.GetName();
+  }
+}
+
+TEST_F(BattleScreenTest, EmptySlotsAreNotDrawn) {
+  EXPECT_FALSE(Shows(screen_, "HP 0/0"));
+  EXPECT_FALSE(Shows(screen_, "Defeated"));
+}
+
+TEST_F(BattleScreenTest, CardWithoutTargetIsPlayedAtOnce) {
+  const int guard = HandIndexOf("Guard");
+  if (guard < 0) {
+    GTEST_SKIP() << "No Guard in this hand";
+  }
+
+  ASSERT_TRUE(Click(screen_, "Guard"));
+
+  ASSERT_EQ(plays_.size(), 1u);
+  EXPECT_EQ(plays_[0].card, guard);
+  EXPECT_EQ(plays_[0].target, -1);
+}
+
+TEST_F(BattleScreenTest, AttackWaitsForATarget) {
+  const int strike = HandIndexOf("Strike");
+  ASSERT_GE(strike, 0);
+
+  ASSERT_TRUE(Click(screen_, "Strike"));
+  EXPECT_TRUE(plays_.empty());
+  EXPECT_TRUE(Shows(screen_, "Choose a target"));
+
+  ASSERT_TRUE(Click(screen_, "Slime"));
+  ASSERT_EQ(plays_.size(), 1u);
+  EXPECT_EQ(plays_[0].card, strike);
+  EXPECT_EQ(plays_[0].target, 1);
+}
+
+TEST_F(BattleScreenTest, EnterTargetsTheFirstLivingEnemy) {
+  goblin_.TakeDamage(1000);
+  ASSERT_TRUE(Click(screen_, "Strike"));
+
+  Press(screen_, ftxui::Event::Return);
+
+  ASSERT_EQ(plays_.size(), 1u);
+  EXPECT_EQ(plays_[0].target, 1);
+}
+
+TEST_F(BattleScreenTest, EscapeCancelsTheTarget) {
+  ASSERT_TRUE(Click(screen_, "Strike"));
+  Press(screen_, ftxui::Event::Escape);
+
+  EXPECT_FALSE(Shows(screen_, "Choose a target"));
+  ASSERT_TRUE(Click(screen_, "Goblin"));
+  EXPECT_TRUE(plays_.empty());
+}
+
+TEST_F(BattleScreenTest, EnemiesCannotBeClickedWithoutACard) {
+  ASSERT_TRUE(Click(screen_, "Goblin"));
+  EXPECT_TRUE(plays_.empty());
+}
+
+TEST_F(BattleScreenTest, DefeatedEnemyIsShownAndCannotBeTargeted) {
+  goblin_.TakeDamage(1000);
+  EXPECT_TRUE(Shows(screen_, "Defeated"));
+
+  ASSERT_TRUE(Click(screen_, "Strike"));
+  ASSERT_TRUE(Click(screen_, "Goblin"));
+  EXPECT_TRUE(plays_.empty());
+}
+
+TEST_F(BattleScreenTest, KeysEndTheTurnAndOpenTheDeck) {
+  Press(screen_, ftxui::Event::Character('e'));
+  Press(screen_, ftxui::Event::Character('b'));
+
+  EXPECT_EQ(end_turns_, 1);
+  EXPECT_EQ(deck_opens_, 1);
+}
+
+TEST_F(BattleScreenTest, ButtonsEndTheTurnAndOpenTheDeck) {
+  ASSERT_TRUE(Click(screen_, "End Turn"));
+  ASSERT_TRUE(Click(screen_, "Deck"));
+
+  EXPECT_EQ(end_turns_, 1);
+  EXPECT_EQ(deck_opens_, 1);
+}
+
+TEST_F(BattleScreenTest, RedrawShowsTheChangedBattle) {
+  goblin_.TakeDamage(3);
+  player_.AddShield(4);
+
+  EXPECT_TRUE(Shows(screen_, "Block 4"));
+  EXPECT_TRUE(Shows(screen_, "HP " + std::to_string(goblin_.GetHp())));
+}
+
+TEST_F(BattleScreenTest, ApIsFilledCirclesThenHollowUpToTheMaximum) {
+  ftxui::Screen screen = Draw(screen_);
+  std::optional<CellPosition> label = FindText(screen, "AP   ");
+  ASSERT_TRUE(label.has_value());
+
+  const int first = label->x + 5;
+  for (int i = 0; i < player_.GetMaxEnergy(); ++i) {
+    const ftxui::Cell& cell = screen.CellAt(first + i, label->y);
+    EXPECT_EQ(cell.character, i < 3 ? "\u25CF" : "\u25CB") << i;
+  }
+  EXPECT_EQ(screen.CellAt(first, label->y).foreground_color,
+            ftxui::Color(ftxui::Color::Orange1));
+}
+
+TEST_F(BattleScreenTest, NextTurnApIsFilledCircles) {
+  ftxui::Screen screen = Draw(screen_);
+  std::optional<CellPosition> label = FindText(screen, "Next ");
+  ASSERT_TRUE(label.has_value());
+
+  for (int i = 0; i < 3; ++i) {
+    EXPECT_EQ(screen.CellAt(label->x + 5 + i, label->y).character, "\u25CF");
+  }
+  EXPECT_TRUE(FindText(screen, " +3").has_value());
+}
+
+TEST_F(BattleScreenTest, SpendingApEmptiesCircles) {
+  ASSERT_TRUE(combat_.UseCard(0, 0) || combat_.UseCard(0, -1));
+  ftxui::Screen screen = Draw(screen_);
+  std::optional<CellPosition> label = FindText(screen, "AP   ");
+  ASSERT_TRUE(label.has_value());
+
+  EXPECT_EQ(screen.CellAt(label->x + 6, label->y).character, "\u25CF");
+  EXPECT_EQ(screen.CellAt(label->x + 7, label->y).character, "\u25CB");
+  EXPECT_TRUE(FindText(screen, "2/10").has_value());
+}
+
+TEST_F(BattleScreenTest, EmptyHandTellsThePlayerToEndTheTurn) {
+  player_.GetDeck().DiscardHand();
+  EXPECT_TRUE(Shows(screen_, "No cards left"));
+}
+
+TEST(BattleScreenNoActionsTest, MissingCallbacksDoNothing) {
+  Player player("Knight", 50, 3);
+  for (const Card& card : TestDeck()) {
+    player.GetDeck().AddCard(card);
+  }
+  Goblin goblin(1, 1);
+  EmptyEnemy a(1, 0);
+  EmptyEnemy b(1, 0);
+  EmptyEnemy c(1, 0);
+  Combat combat(player, {&goblin, &a, &b, &c});
+  combat.StartBattle();
+  ftxui::Component screen = MakeBattleScreen(player, combat, 1, {});
+
+  EXPECT_NO_THROW(Press(screen, ftxui::Event::Return));
+  EXPECT_NO_THROW(Press(screen, ftxui::Event::Return));
+  EXPECT_NO_THROW(Press(screen, ftxui::Event::Character('e')));
+  EXPECT_NO_THROW(Press(screen, ftxui::Event::Character('b')));
+}
+
+TEST_F(BattleScreenTest, EnemyBlockIsShownOnItsFrame) {
+  goblin_.AddShield(7);
+
+  EXPECT_TRUE(Shows(screen_, " 1 Block 7 "));
+}
+
+TEST_F(BattleScreenTest, KeyHintsFitOnTheScreen) {
+  EXPECT_TRUE(Shows(screen_, "e end turn"));
+}
+
+TEST_F(BattleScreenTest, TargetPromptReplacesTheKeyHints) {
+  ASSERT_GE(HandIndexOf("Strike"), 0);
+  ASSERT_TRUE(Click(screen_, "Strike"));
+
+  EXPECT_TRUE(Shows(screen_, "Choose a target"));
+  EXPECT_FALSE(Shows(screen_, "e end turn"));
+}
+
+// A level 3 goblin's dash has the longest intent text. Four of them must fit
+// with the hand and the key hints on one screen.
+TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
+  for (uint32_t seed = 1; seed < 200; ++seed) {
+    Player player("Knight", 50, 3);
+    for (const Card& card : TestDeck()) {
+      player.GetDeck().AddCard(card);
+    }
+    Goblin a(3, seed);
+    Goblin b(3, seed);
+    Goblin c(3, seed);
+    Goblin d(3, seed);
+    Combat combat(player, {&a, &b, &c, &d});
+    combat.StartBattle();
+    if (combat.GetNextAct(0) != EnemySkill::kGoblinDashLv3) {
+      continue;
+    }
+    ftxui::Component screen = MakeBattleScreen(player, combat, 3, {});
+
+    EXPECT_TRUE(Shows(screen, "dmg"));
+    EXPECT_TRUE(Shows(screen, "e end turn"));
+    EXPECT_TRUE(Shows(screen, "Common"));
+    return;
+  }
+  FAIL() << "No seed gave a level 3 goblin a dash";
+}
