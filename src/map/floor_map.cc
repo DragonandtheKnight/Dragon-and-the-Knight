@@ -8,6 +8,11 @@
 #include <utility>
 #include <vector>
 
+#include "enemy/enemy.h"
+#include "enemy/giant.h"
+#include "enemy/goblin.h"
+#include "enemy/shaman.h"
+#include "enemy/slime.h"
 #include "game/rng.h"
 #include "level/level.h"
 #include "level/level_type.h"
@@ -43,6 +48,92 @@ static int Nearest(int from, const std::vector<int>& candidates, Rng& rng) {
   return best[rng.PickIndex(static_cast<int>(best.size()))];
 }
 
+// An enemy an ordinary combat level may hold, with the difficulty it adds.
+struct EnemyOption {
+  EnemySpec spec;
+  int difficulty;
+};
+
+static constexpr int kMaxEnemyLevel = 3;
+
+static EnemyOption OptionFor(const Enemy& enemy) {
+  return {{enemy.GetName(), enemy.GetLevel()}, enemy.GetDifficulty()};
+}
+
+// Every ordinary enemy at every level. The type and the difficulty are read
+// from the enemy classes so they are written in one place only.
+static std::vector<EnemyOption> OrdinaryEnemyOptions() {
+  std::vector<EnemyOption> options;
+  for (int level = 1; level <= kMaxEnemyLevel; ++level) {
+    options.push_back(OptionFor(Goblin(level, 0)));
+    options.push_back(OptionFor(Slime(level, 0)));
+    options.push_back(OptionFor(Shaman(level, 0)));
+    options.push_back(OptionFor(Giant(level, 0)));
+  }
+  return options;
+}
+
+// reachable[count][total] tells whether count enemies can add up to exactly
+// total difficulty.
+using ReachTable = std::vector<std::vector<bool>>;
+
+static ReachTable BuildReachTable(const std::vector<EnemyOption>& options,
+                                  int max_total) {
+  ReachTable reachable(FloorMap::kMaxEnemies + 1,
+                       std::vector<bool>(max_total + 1, false));
+  reachable[0][0] = true;
+  for (int count = 1; count <= FloorMap::kMaxEnemies; ++count) {
+    for (int total = 0; total <= max_total; ++total) {
+      for (const auto& option : options) {
+        if (option.difficulty > 0 && option.difficulty <= total &&
+            reachable[count - 1][total - option.difficulty]) {
+          reachable[count][total] = true;
+          break;
+        }
+      }
+    }
+  }
+  return reachable;
+}
+
+// Picks how many enemies and what total to aim for, then one enemy at a time,
+// keeping only choices the rest can still complete. It never has to retry.
+static std::vector<EnemySpec> MakeEncounter(
+    const std::vector<EnemyOption>& options, const ReachTable& reachable,
+    int min_total, int max_total, Rng& rng) {
+  std::vector<std::pair<int, int>> plans;
+  for (int count = FloorMap::kMinEnemies; count <= FloorMap::kMaxEnemies;
+       ++count) {
+    for (int total = min_total; total <= max_total; ++total) {
+      if (reachable[count][total]) {
+        plans.emplace_back(count, total);
+      }
+    }
+  }
+  if (plans.empty()) {
+    throw std::runtime_error("No encounter fits the difficulty budget");
+  }
+  const auto [count, total] =
+      plans[rng.PickIndex(static_cast<int>(plans.size()))];
+
+  std::vector<EnemySpec> encounter;
+  int remaining = total;
+  for (int left = count; left > 0; --left) {
+    std::vector<const EnemyOption*> fitting;
+    for (const auto& option : options) {
+      if (option.difficulty > 0 && option.difficulty <= remaining &&
+          reachable[left - 1][remaining - option.difficulty]) {
+        fitting.push_back(&option);
+      }
+    }
+    const EnemyOption& chosen =
+        *fitting[rng.PickIndex(static_cast<int>(fitting.size()))];
+    encounter.push_back(chosen.spec);
+    remaining -= chosen.difficulty;
+  }
+  return encounter;
+}
+
 int FloorMap::GridId(int column, int row) { return column * kRows + row + 1; }
 
 int FloorMap::ColumnOf(int id) { return (id - 1) / kRows; }
@@ -50,8 +141,16 @@ int FloorMap::ColumnOf(int id) { return (id - 1) / kRows; }
 int FloorMap::RowOf(int id) { return (id - 1) % kRows; }
 
 void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng) {
+  GenerateMap(make_level, rng, kMinFloor);
+}
+
+void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng,
+                           int floor) {
   if (!make_level) {
     throw std::invalid_argument("The level factory is empty");
+  }
+  if (floor < kMinFloor || floor > kMaxFloor) {
+    throw std::invalid_argument("The floor is out of range");
   }
 
   std::vector<int> order;
@@ -162,7 +261,24 @@ void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng) {
     new_levels[id] = std::move(level);
   }
 
+  // Encounters come last so a seed gives the same layout as it did before.
+  const auto options = OrdinaryEnemyOptions();
+  const auto reachable =
+      BuildReachTable(options, kColumns + 2 * floor + kDifficultySpread);
+  std::vector<std::vector<EnemySpec>> new_encounters(kBossId + 1);
+  for (int id = GridId(0, 0); id < kBossId; ++id) {
+    const Level* level = new_levels[id].get();
+    if (level == nullptr || level->GetType() != LevelType::kCombat ||
+        level->IsFinalLevel()) {
+      continue;
+    }
+    const int min_total = ColumnOf(id) + 1 + 2 * floor;
+    new_encounters[id] = MakeEncounter(options, reachable, min_total,
+                                       min_total + kDifficultySpread, rng);
+  }
+
   levels_ = std::move(new_levels);
+  encounters_ = std::move(new_encounters);
   extra_paths_ = std::move(new_extra_paths);
   vertical_paths_ = std::move(new_vertical_paths);
   visited_.assign(kBossId + 1, false);
@@ -241,6 +357,13 @@ bool FloorMap::IsVerticalPath(int from, int to) const {
                               : std::make_pair(to, from);
   return std::find(vertical_paths_.begin(), vertical_paths_.end(), pair) !=
          vertical_paths_.end();
+}
+
+const std::vector<EnemySpec>& FloorMap::GetEncounter(int id) const {
+  if (id < 0 || id >= static_cast<int>(encounters_.size())) {
+    throw std::out_of_range("The level id is not on the map");
+  }
+  return encounters_[id];
 }
 
 bool FloorMap::IsVisited(int id) const {
