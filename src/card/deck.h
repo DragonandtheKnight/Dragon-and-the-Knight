@@ -1,6 +1,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -22,6 +23,8 @@ class Deck {
   bool DiscardPlayedCard(int index);
   void DiscardHand();
   const std::vector<Card>& GetHand() const;
+  std::size_t GetDrawPileSize() const;
+  std::size_t GetDiscardPileSize() const;
 
  private:
   void ReshuffleDiscardPile();
