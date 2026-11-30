@@ -5,17 +5,10 @@
 #include <utility>
 #include <vector>
 
-#include "enemy/enemy_type.h"
 #include "game/rng.h"
 #include "level/level.h"
 #include "level/level_type.h"
-
-// One enemy of an encounter: which variant it is and its level. It is a plain
-// value with no combat state, so whoever starts the battle builds the Enemy.
-struct EnemySpec {
-  EnemyType type;
-  int level;
-};
+#include "map/encounter_generator.h"
 
 class FloorMap {
  public:
@@ -34,8 +27,6 @@ class FloorMap {
   static constexpr int kBossId = kRows * kColumns + 1;
   static constexpr int kMinFloor = 1;
   static constexpr int kMaxFloor = 3;
-  static constexpr int kMinEnemies = 2;
-  static constexpr int kMaxEnemies = 4;
   // The total difficulty of an encounter is from column + 2 * floor to that
   // plus kDifficultySpread, counting columns and floors from 1.
   static constexpr int kDifficultySpread = 2;

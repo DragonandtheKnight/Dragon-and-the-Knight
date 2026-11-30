@@ -112,6 +112,8 @@ add_library(level_map STATIC
     src/level/combat_level.cc
     src/level/combat_level.h
 
+    src/map/encounter_generator.cc
+    src/map/encounter_generator.h
     src/map/floor_map.cc
     src/map/floor_map.h
 )
