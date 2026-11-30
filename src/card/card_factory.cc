@@ -265,7 +265,7 @@ Card CardFactory::CreateContinuedDamage() {
 Card CardFactory::CreateEnergyPotion() {
   constexpr int kEnergy = 1;
   constexpr int kRounds = 4;
-  Card card("Energy Potion", "Gain 1 energy each round for 4 rounds.",
+  Card card("Energy Potion", "Gain 1 AP each round for 4 rounds.",
             CardRarity::kRare, CardType::kSpecial, 2, kEnergy);
   return MakeBuffCard(std::move(card), kRounds,
                       std::make_unique<AddEnergyEffect>(kEnergy));
@@ -275,7 +275,7 @@ Card CardFactory::CreateHalo() {
   constexpr int kEnergy = 1;
   constexpr int kShield = 3;
   constexpr int kRounds = 5;
-  Card card("Halo", "Gain 1 energy and 3 shield each round for 5 rounds.",
+  Card card("Halo", "Gain 1 AP and 3 shield each round for 5 rounds.",
             CardRarity::kEpic, CardType::kSpecial, 2, kShield);
   Card tick_card = card;
   tick_card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
