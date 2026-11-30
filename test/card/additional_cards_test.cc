@@ -46,7 +46,7 @@ void ExpectDescription(const Card& card,
 
 void ExpectSelectedEnemyDamage(const Card& card, int damage) {
   Player player("Knight", 30, 42);
-  Goblin selected(1, 43), other(1, 44);
+  Goblin selected(3, 43), other(1, 44);
   selected.AddShield(3);
   EffectContext context;
   context.caster_player = &player;
@@ -55,7 +55,7 @@ void ExpectSelectedEnemyDamage(const Card& card, int damage) {
 
   card.ApplyEffect(context);
 
-  EXPECT_EQ(selected.GetHp(), 30 - (damage - 3));
+  EXPECT_EQ(selected.GetHp(), 50 - (damage - 3));
   EXPECT_EQ(selected.GetShield(), 0);
   EXPECT_EQ(other.GetHp(), 30);
   EXPECT_EQ(player.GetHp(), 30);
@@ -144,88 +144,88 @@ void ExpectCardPreserved(const Card& actual, const Card& original) {
 TEST(AdditionalCardTest, HeavyStrikeMetadata) {
   const Card card = CardFactory::CreateHeavyStrike();
   ExpectMetadata(card, "Heavy Strike", CardRarity::kCommon, CardType::kAttack,
-                 2, 20, 12, {TargetType::kSingleEnemy});
+                 2, 20, 18, {TargetType::kSingleEnemy});
   ExpectDescription(card,
-                    {R"(\b12\b)", "damage", "(one|single|an?|target) enemy"});
+                    {R"(\b18\b)", "damage", "(one|single|an?|target) enemy"});
 }
 
 TEST(AdditionalCardTest, RecoveryMetadata) {
   const Card card = CardFactory::CreateRecovery();
   ExpectMetadata(card, "Recovery", CardRarity::kCommon, CardType::kHeal, 1, 20,
-                 5, {TargetType::kSelf});
-  ExpectDescription(card, {R"(\b5\b)", "heal|restore|recover"});
+                 8, {TargetType::kSelf});
+  ExpectDescription(card, {R"(\b8\b)", "heal|restore|recover"});
 }
 
 TEST(AdditionalCardTest, GuardMetadata) {
   const Card card = CardFactory::CreateGuard();
   ExpectMetadata(card, "Guard", CardRarity::kCommon, CardType::kDefense, 2, 20,
-                 12, {TargetType::kSelf});
-  ExpectDescription(card, {R"(\b12\b)", "shield|block"});
+                 24, {TargetType::kSelf});
+  ExpectDescription(card, {R"(\b24\b)", "shield|block"});
 }
 
 TEST(AdditionalCardTest, ShieldBashMetadataAndEffectOrder) {
   const Card card = CardFactory::CreateShieldBash();
   ExpectMetadata(card, "Shield Bash", CardRarity::kCommon, CardType::kAttack, 2,
-                 20, 5, {TargetType::kSingleEnemy, TargetType::kSelf});
+                 20, 10, {TargetType::kSingleEnemy, TargetType::kSelf});
   ExpectDescription(
       card,
-      {R"(\b5\b[^.0-9]*damage|damage[^.0-9]*\b5\b)",
-       R"(\b5\b[^.0-9]*shield|shield[^.0-9]*\b5\b|\b5\b[^.0-9]*block|block[^.0-9]*\b5\b)",
+      {R"(\b10\b[^.0-9]*damage|damage[^.0-9]*\b10\b)",
+       R"(\b12\b[^.0-9]*shield|shield[^.0-9]*\b12\b|\b12\b[^.0-9]*block|block[^.0-9]*\b12\b)",
        "(one|single|an?|target) enemy"});
 }
 
 TEST(AdditionalCardTest, CleaveMetadata) {
   const Card card = CardFactory::CreateCleave();
-  ExpectMetadata(card, "Cleave", CardRarity::kRare, CardType::kAttack, 2, 50, 8,
-                 {TargetType::kAllEnemies});
+  ExpectMetadata(card, "Cleave", CardRarity::kRare, CardType::kAttack, 2, 50,
+                 10, {TargetType::kAllEnemies});
   ExpectDescription(card,
-                    {R"(\b8\b)", "damage", "all enemies|(each|every) enemy"});
+                    {R"(\b10\b)", "damage", "all enemies|(each|every) enemy"});
 }
 
 TEST(AdditionalCardTest, FirstAidMetadata) {
   const Card card = CardFactory::CreateFirstAid();
   ExpectMetadata(card, "First Aid", CardRarity::kRare, CardType::kHeal, 2, 50,
-                 8, {TargetType::kSelf, TargetType::kSelf});
+                 15, {TargetType::kSelf, TargetType::kSelf});
   ExpectDescription(
       card,
-      {R"((heal|restore|recover)[^.0-9]*\b8\b|\b8\b[^.0-9]*(heal|restore|recover))",
+      {R"((heal|restore|recover)[^.0-9]*\b15\b|\b15\b[^.0-9]*(heal|restore|recover))",
        R"(\b5\b[^.0-9]*(shield|block)|(shield|block)[^.0-9]*\b5\b)"});
 }
 
 TEST(AdditionalCardTest, FortressMetadata) {
   const Card card = CardFactory::CreateFortress();
   ExpectMetadata(card, "Fortress", CardRarity::kVeryRare, CardType::kDefense, 3,
-                 80, 22, {TargetType::kSelf});
-  ExpectDescription(card, {R"(\b22\b)", "shield|block"});
+                 80, 40, {TargetType::kSelf});
+  ExpectDescription(card, {R"(\b40\b)", "shield|block"});
 }
 
 TEST(AdditionalCardTest, ExecutionMetadata) {
   const Card card = CardFactory::CreateExecution();
   ExpectMetadata(card, "Execution", CardRarity::kVeryRare, CardType::kAttack, 3,
-                 80, 25, {TargetType::kSingleEnemy});
+                 80, 34, {TargetType::kSingleEnemy});
   ExpectDescription(card,
-                    {R"(\b25\b)", "damage", "(one|single|an?|target) enemy"});
+                    {R"(\b34\b)", "damage", "(one|single|an?|target) enemy"});
 }
 
 TEST(AdditionalCardTest, DragonsFuryMetadataAndEffectOrder) {
   const Card card = CardFactory::CreateDragonsFury();
-  ExpectMetadata(card, "Dragon's Fury", CardRarity::kEpic, CardType::kAttack, 3,
-                 120, 15, {TargetType::kAllEnemies, TargetType::kSelf});
+  ExpectMetadata(card, "Dragon's Fury", CardRarity::kEpic, CardType::kAttack, 4,
+                 120, 22, {TargetType::kAllEnemies, TargetType::kSelf});
   ExpectDescription(
-      card, {R"(\b15\b[^.0-9]*damage|damage[^.0-9]*\b15\b)",
-             R"(\b10\b[^.0-9]*(shield|block)|(shield|block)[^.0-9]*\b10\b)",
+      card, {R"(\b22\b[^.0-9]*damage|damage[^.0-9]*\b22\b)",
+             R"(\b12\b[^.0-9]*(shield|block)|(shield|block)[^.0-9]*\b12\b)",
              "all enemies|(each|every) enemy"});
 }
 
 TEST(AdditionalCardTest, HeavyStrikeUsesShieldFirstOnTheSelectedEnemy) {
-  ExpectSelectedEnemyDamage(CardFactory::CreateHeavyStrike(), 12);
+  ExpectSelectedEnemyDamage(CardFactory::CreateHeavyStrike(), 18);
 }
 
 TEST(AdditionalCardTest, ExecutionUsesShieldFirstOnTheSelectedEnemy) {
-  ExpectSelectedEnemyDamage(CardFactory::CreateExecution(), 25);
+  ExpectSelectedEnemyDamage(CardFactory::CreateExecution(), 34);
 }
 
-TEST(AdditionalCardTest, RecoveryHealsFiveHp) {
+TEST(AdditionalCardTest, RecoveryHealsEightHp) {
   Player player("Knight", 30, 42);
   player.TakeDamage(10);
   EffectContext context;
@@ -233,7 +233,7 @@ TEST(AdditionalCardTest, RecoveryHealsFiveHp) {
 
   CardFactory::CreateRecovery().ApplyEffect(context);
 
-  EXPECT_EQ(player.GetHp(), 25);
+  EXPECT_EQ(player.GetHp(), 28);
 }
 
 TEST(AdditionalCardTest, RecoveryCapsHealingAtMaximumHp) {
@@ -259,7 +259,7 @@ TEST(AdditionalCardTest, RecoveryCannotReviveADeadCaster) {
   EXPECT_FALSE(player.IsAlive());
 }
 
-TEST(AdditionalCardTest, GuardAddsTwelveShieldToExistingShield) {
+TEST(AdditionalCardTest, GuardAddsTwentyFourShieldToExistingShield) {
   Player player("Knight", 30, 42);
   player.AddShield(3);
   EffectContext context;
@@ -267,10 +267,10 @@ TEST(AdditionalCardTest, GuardAddsTwelveShieldToExistingShield) {
 
   CardFactory::CreateGuard().ApplyEffect(context);
 
-  EXPECT_EQ(player.GetShield(), 15);
+  EXPECT_EQ(player.GetShield(), 27);
 }
 
-TEST(AdditionalCardTest, FortressAddsTwentyTwoShieldToExistingShield) {
+TEST(AdditionalCardTest, FortressAddsFortyShieldToExistingShield) {
   Player player("Knight", 30, 42);
   player.AddShield(3);
   EffectContext context;
@@ -278,7 +278,7 @@ TEST(AdditionalCardTest, FortressAddsTwentyTwoShieldToExistingShield) {
 
   CardFactory::CreateFortress().ApplyEffect(context);
 
-  EXPECT_EQ(player.GetShield(), 25);
+  EXPECT_EQ(player.GetShield(), 43);
 }
 
 TEST(AdditionalCardTest, ShieldBashDamagesItsTargetThenAddsShield) {
@@ -293,10 +293,10 @@ TEST(AdditionalCardTest, ShieldBashDamagesItsTargetThenAddsShield) {
 
   CardFactory::CreateShieldBash().ApplyEffect(contexts);
 
-  EXPECT_EQ(selected.GetHp(), 27);
+  EXPECT_EQ(selected.GetHp(), 22);
   EXPECT_EQ(selected.GetShield(), 0);
   EXPECT_EQ(other.GetHp(), 30);
-  EXPECT_EQ(player.GetShield(), 8);
+  EXPECT_EQ(player.GetShield(), 15);
 }
 
 TEST(AdditionalCardTest, ShieldBashStillGrantsShieldAfterKillingTheTarget) {
@@ -312,17 +312,17 @@ TEST(AdditionalCardTest, ShieldBashStillGrantsShieldAfterKillingTheTarget) {
 
   EXPECT_EQ(target.GetHp(), 0);
   EXPECT_FALSE(target.IsAlive());
-  EXPECT_EQ(player.GetShield(), 5);
+  EXPECT_EQ(player.GetShield(), 12);
 }
 
 TEST(AdditionalCardTest, CleaveDamagesEachLivingEnemyOnce) {
-  ExpectGroupDamage(CardFactory::CreateCleave(), 8, 0);
+  ExpectGroupDamage(CardFactory::CreateCleave(), 10, 0);
 }
 
 TEST(AdditionalCardTest, FirstAidHealsBeforeShielding) {
   Player heal_target("Heal target", 30, 42),
       shield_target("Shield target", 30, 43);
-  heal_target.TakeDamage(10);
+  heal_target.TakeDamage(20);
   shield_target.TakeDamage(10);
   std::vector<EffectContext> contexts(2);
   // Distinct self targets make the order of the two effects observable.
@@ -331,7 +331,7 @@ TEST(AdditionalCardTest, FirstAidHealsBeforeShielding) {
 
   CardFactory::CreateFirstAid().ApplyEffect(contexts);
 
-  EXPECT_EQ(heal_target.GetHp(), 28);
+  EXPECT_EQ(heal_target.GetHp(), 25);
   EXPECT_EQ(heal_target.GetShield(), 0);
   EXPECT_EQ(shield_target.GetHp(), 20);
   EXPECT_EQ(shield_target.GetShield(), 5);
@@ -351,7 +351,7 @@ TEST(AdditionalCardTest, FirstAidStillGrantsShieldWhenHealingReachesMaximumHp) {
 }
 
 TEST(AdditionalCardTest, DragonsFuryDamagesEachLivingEnemyOnceAndGrantsShield) {
-  ExpectGroupDamage(CardFactory::CreateDragonsFury(), 15, 10);
+  ExpectGroupDamage(CardFactory::CreateDragonsFury(), 22, 12);
 }
 
 TEST(AdditionalCardDeckTest, CopiesAndFactoryCallsOwnIndependentEffects) {

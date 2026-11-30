@@ -103,10 +103,10 @@ void ExpectAllFourCardsWork(const std::vector<Card>& cards) {
   ExpectMetadata(*whirlwind, "Whirlwind", CardRarity::kRare, CardType::kAttack,
                  1, {TargetType::kAllEnemies});
 
-  ExpectCardWorks(*strike, 25, 30, 20, 0);
-  ExpectCardWorks(*defend, 30, 30, 20, 5);
-  ExpectCardWorks(*life_drain, 25, 30, 22, 0);
-  ExpectCardWorks(*whirlwind, 27, 27, 20, 0);
+  ExpectCardWorks(*strike, 22, 30, 20, 0);
+  ExpectCardWorks(*defend, 30, 30, 20, 10);
+  ExpectCardWorks(*life_drain, 20, 30, 30, 0);
+  ExpectCardWorks(*whirlwind, 25, 25, 20, 0);
 }
 
 }  // namespace
@@ -118,7 +118,7 @@ TEST(StrikeFactoryTest, HasExpectedMetadataAndTarget) {
                  {TargetType::kSingleEnemy});
 }
 
-TEST(StrikeFactoryTest, DealsFiveDamageToTheSelectedEnemy) {
+TEST(StrikeFactoryTest, DealsEightDamageToTheSelectedEnemy) {
   Player player("Knight", 30, 42);
   Goblin enemy(1, 42);
   EffectContext context;
@@ -127,7 +127,7 @@ TEST(StrikeFactoryTest, DealsFiveDamageToTheSelectedEnemy) {
 
   CardFactory::CreateStrike().ApplyEffect(context);
 
-  EXPECT_EQ(enemy.GetHp(), 25);
+  EXPECT_EQ(enemy.GetHp(), 22);
 }
 
 TEST(StrikeFactoryTest, RespectsEnemyShield) {
@@ -141,7 +141,7 @@ TEST(StrikeFactoryTest, RespectsEnemyShield) {
   CardFactory::CreateStrike().ApplyEffect(context);
 
   EXPECT_EQ(enemy.GetShield(), 0);
-  EXPECT_EQ(enemy.GetHp(), 28);
+  EXPECT_EQ(enemy.GetHp(), 25);
 }
 
 TEST(StrikeFactoryTest, LeavesOtherEnemiesUnharmed) {
@@ -155,7 +155,7 @@ TEST(StrikeFactoryTest, LeavesOtherEnemiesUnharmed) {
 
   CardFactory::CreateStrike().ApplyEffect(context);
 
-  EXPECT_EQ(selected.GetHp(), 25);
+  EXPECT_EQ(selected.GetHp(), 22);
   EXPECT_EQ(other.GetHp(), 30);
 }
 
@@ -166,14 +166,14 @@ TEST(DefendFactoryTest, HasExpectedMetadataAndTarget) {
                  {TargetType::kSelf});
 }
 
-TEST(DefendFactoryTest, AddsFiveShieldToTheCaster) {
+TEST(DefendFactoryTest, AddsTenShieldToTheCaster) {
   Player player("Knight", 30, 42);
   EffectContext context;
   context.caster_player = &player;
 
   CardFactory::CreateDefend().ApplyEffect(context);
 
-  EXPECT_EQ(player.GetShield(), 5);
+  EXPECT_EQ(player.GetShield(), 10);
 }
 
 TEST(DefendFactoryTest, StacksWithExistingShield) {
@@ -184,7 +184,7 @@ TEST(DefendFactoryTest, StacksWithExistingShield) {
 
   CardFactory::CreateDefend().ApplyEffect(context);
 
-  EXPECT_EQ(player.GetShield(), 8);
+  EXPECT_EQ(player.GetShield(), 13);
 }
 
 TEST(LifeDrainFactoryTest, HasExpectedMetadataAndTargetsInOrder) {
@@ -194,17 +194,17 @@ TEST(LifeDrainFactoryTest, HasExpectedMetadataAndTargetsInOrder) {
                  {TargetType::kSingleEnemy, TargetType::kSelf});
 }
 
-TEST(LifeDrainFactoryTest, DealsFiveDamageToTheSelectedEnemy) {
+TEST(LifeDrainFactoryTest, DealsTenDamageToTheSelectedEnemy) {
   Player player("Knight", 30, 42);
   Goblin enemy(1, 42);
   auto contexts = LifeDrainContexts(player, enemy);
 
   CardFactory::CreateLifeDrain().ApplyEffect(contexts);
 
-  EXPECT_EQ(enemy.GetHp(), 25);
+  EXPECT_EQ(enemy.GetHp(), 20);
 }
 
-TEST(LifeDrainFactoryTest, RestoresTwoHpToTheCaster) {
+TEST(LifeDrainFactoryTest, RestoresTenHpToTheCaster) {
   Player player("Knight", 30, 42);
   player.TakeDamage(10);
   Goblin enemy(1, 42);
@@ -212,7 +212,7 @@ TEST(LifeDrainFactoryTest, RestoresTwoHpToTheCaster) {
 
   CardFactory::CreateLifeDrain().ApplyEffect(contexts);
 
-  EXPECT_EQ(player.GetHp(), 22);
+  EXPECT_EQ(player.GetHp(), 30);
 }
 
 TEST(LifeDrainFactoryTest, CapsHealingAtMaxHp) {
@@ -237,7 +237,7 @@ TEST(LifeDrainFactoryTest, StillHealsTheCasterAfterKillingTheEnemy) {
 
   EXPECT_FALSE(enemy.IsAlive());
   EXPECT_EQ(enemy.GetHp(), 0);
-  EXPECT_EQ(player.GetHp(), 22);
+  EXPECT_EQ(player.GetHp(), 30);
 }
 
 TEST(WhirlwindFactoryTest, HasExpectedMetadataAndTarget) {
@@ -247,7 +247,7 @@ TEST(WhirlwindFactoryTest, HasExpectedMetadataAndTarget) {
                  {TargetType::kAllEnemies});
 }
 
-TEST(WhirlwindFactoryTest, DealsThreeDamageToAllLivingEnemies) {
+TEST(WhirlwindFactoryTest, DealsFiveDamageToAllLivingEnemies) {
   Player player("Knight", 30, 42);
   Goblin first(1, 42);
   Goblin second(1, 43);
@@ -257,8 +257,8 @@ TEST(WhirlwindFactoryTest, DealsThreeDamageToAllLivingEnemies) {
 
   CardFactory::CreateWhirlwind().ApplyEffect(context);
 
-  EXPECT_EQ(first.GetHp(), 27);
-  EXPECT_EQ(second.GetHp(), 27);
+  EXPECT_EQ(first.GetHp(), 25);
+  EXPECT_EQ(second.GetHp(), 25);
 }
 
 TEST(WhirlwindFactoryTest, SkipsDeadEnemiesAndEmptySlots) {
@@ -273,7 +273,7 @@ TEST(WhirlwindFactoryTest, SkipsDeadEnemiesAndEmptySlots) {
 
   CardFactory::CreateWhirlwind().ApplyEffect(context);
 
-  EXPECT_EQ(living.GetHp(), 27);
+  EXPECT_EQ(living.GetHp(), 25);
   EXPECT_EQ(dead.GetHp(), 0);
   EXPECT_FALSE(dead.IsAlive());
   EXPECT_EQ(empty.GetHp(), 0);
@@ -290,7 +290,7 @@ TEST(WhirlwindFactoryTest, LeavesTheCasterUnharmed) {
 
   CardFactory::CreateWhirlwind().ApplyEffect(context);
 
-  EXPECT_EQ(enemy.GetHp(), 27);
+  EXPECT_EQ(enemy.GetHp(), 25);
   EXPECT_EQ(player.GetHp(), 30);
 }
 

@@ -45,71 +45,82 @@ const PoolCard kExpectedCards[] = {
      CardRarity::kCommon,
      2,
      20,
-     12,
+     18,
      0,
      0,
      {TargetType::kSingleEnemy}},
-    {"Recovery", CardRarity::kCommon, 1, 20, 0, 5, 0, {TargetType::kSelf}},
-    {"Guard", CardRarity::kCommon, 2, 20, 0, 0, 12, {TargetType::kSelf}},
+    {"Recovery", CardRarity::kCommon, 1, 20, 0, 8, 0, {TargetType::kSelf}},
+    {"Guard", CardRarity::kCommon, 2, 20, 0, 0, 24, {TargetType::kSelf}},
     {"Shield Bash",
      CardRarity::kCommon,
      2,
      20,
-     5,
+     10,
      0,
-     5,
+     12,
      {TargetType::kSingleEnemy, TargetType::kSelf}},
     {"Life Drain",
      CardRarity::kRare,
      2,
      50,
-     5,
-     2,
+     10,
+     10,
      0,
      {TargetType::kSingleEnemy, TargetType::kSelf}},
-    {"Whirlwind", CardRarity::kRare, 1, 50, 3, 0, 0, {TargetType::kAllEnemies}},
-    {"Cleave", CardRarity::kRare, 2, 50, 8, 0, 0, {TargetType::kAllEnemies}},
+    {"Whirlwind", CardRarity::kRare, 1, 50, 5, 0, 0, {TargetType::kAllEnemies}},
+    {"Cleave", CardRarity::kRare, 2, 50, 10, 0, 0, {TargetType::kAllEnemies}},
     {"First Aid",
      CardRarity::kRare,
      2,
      50,
      0,
-     8,
+     15,
      5,
      {TargetType::kSelf, TargetType::kSelf}},
-    {"Continued Healing",
-     CardRarity::kRare,
+    {"Healing Spell",
+     CardRarity::kVeryRare,
      2,
-     50,
+     80,
      0,
      0,
      0,
      {TargetType::kSelf}},
-    {"Defense Potion", CardRarity::kRare, 2, 50, 0, 0, 0, {TargetType::kSelf}},
+    {"Healing Potion", CardRarity::kRare, 1, 50, 0, 0, 0, {TargetType::kSelf}},
+    {"Defense Potion", CardRarity::kRare, 1, 50, 0, 0, 0, {TargetType::kSelf}},
+    {"Defense Spell",
+     CardRarity::kVeryRare,
+     2,
+     80,
+     0,
+     0,
+     0,
+     {TargetType::kSelf}},
     {"Continued Damage",
      CardRarity::kRare,
-     2,
+     1,
      50,
      0,
      0,
      0,
      {TargetType::kAllEnemies}},
-    {"Fortress", CardRarity::kVeryRare, 3, 80, 0, 0, 22, {TargetType::kSelf}},
+    {"Energy Potion", CardRarity::kRare, 2, 50, 0, 0, 0, {TargetType::kSelf}},
+    {"Halo", CardRarity::kEpic, 2, 120, 0, 0, 0, {TargetType::kSelf}},
+    {"Fortress", CardRarity::kVeryRare, 3, 80, 0, 0, 40, {TargetType::kSelf}},
     {"Execution",
      CardRarity::kVeryRare,
      3,
      80,
-     25,
+     34,
      0,
      0,
      {TargetType::kSingleEnemy}},
     {"Dragon's Fury",
      CardRarity::kEpic,
-     3,
+     4,
      120,
-     15,
+     22,
      0,
-     10,
+     12,
      {TargetType::kAllEnemies, TargetType::kSelf}},
 };
 
@@ -170,7 +181,7 @@ void ExpectCatalogCard(const Card& card) {
 
   Player player("Knight", 30, 42);
   player.TakeDamage(10);
-  Goblin target(1, 43), other(1, 44);
+  Goblin target(3, 43), other(3, 44);
   std::vector<EffectContext> contexts;
   for (TargetType type : expected->targets) {
     EffectContext context;
@@ -185,12 +196,12 @@ void ExpectCatalogCard(const Card& card) {
 
   card.ApplyEffect(contexts);
 
-  EXPECT_EQ(target.GetHp(), 30 - expected->damage);
+  EXPECT_EQ(target.GetHp(), 50 - expected->damage);
   const int other_damage = expected->targets.front() == TargetType::kAllEnemies
                                ? expected->damage
                                : 0;
-  EXPECT_EQ(other.GetHp(), 30 - other_damage);
-  EXPECT_EQ(player.GetHp(), 20 + expected->healing);
+  EXPECT_EQ(other.GetHp(), 50 - other_damage);
+  EXPECT_EQ(player.GetHp(), std::min(30, 20 + expected->healing));
   EXPECT_EQ(player.GetShield(), expected->shield);
 }
 
