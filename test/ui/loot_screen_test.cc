@@ -46,6 +46,50 @@ TEST_F(LootScreenTest, ShowsTheGoldAndEveryCard) {
   EXPECT_TRUE(Shows(screen_, "Skip"));
 }
 
+TEST_F(LootScreenTest, LongCardsFitInAnEightyColumnTerminal) {
+  cards_ = {
+      Card("Continued Healing", "Heal 3 HP each round for 4 rounds.",
+           CardRarity::kRare, CardType::kHeal, 2, 3),
+      Card("Defense Potion", "Gain 4 shield each round for 5 rounds.",
+           CardRarity::kRare, CardType::kDefense, 2, 4),
+      Card("Continued Damage",
+           "Deal 3 damage to all enemies each round for 3 rounds.",
+           CardRarity::kRare, CardType::kAttack, 2, 3),
+  };
+
+  const ftxui::Screen screen = Draw(screen_);
+  SCOPED_TRACE(PlainText(screen));
+  for (const Card& card : cards_) {
+    const auto name = FindText(screen, card.GetName());
+    ASSERT_TRUE(name.has_value()) << card.GetName();
+    bool has_description_end = false;
+    bool has_rarity = false;
+    for (int y = name->y + 1; y < screen.dimy(); ++y) {
+      const auto& edge = screen.CellAt(name->x - 1, y).character;
+      if (edge != "\u2502" && edge != "\u2551") {
+        break;
+      }
+      std::string line;
+      for (int x = name->x; x < screen.dimx(); ++x) {
+        const auto& glyph = screen.CellAt(x, y).character;
+        if (glyph == edge) {
+          break;
+        }
+        line += glyph;
+      }
+      has_description_end |= line.find("rounds.") != std::string::npos;
+      if (line.find("Rare") != std::string::npos) {
+        has_rarity = true;
+        break;
+      }
+    }
+    EXPECT_TRUE(has_description_end) << card.GetName();
+    EXPECT_TRUE(has_rarity) << card.GetName();
+  }
+  EXPECT_TRUE(FindText(screen, "Skip").has_value());
+  EXPECT_TRUE(FindText(screen, "Backpack").has_value());
+}
+
 TEST_F(LootScreenTest, ClickingACardTakesIt) {
   ASSERT_TRUE(Click(screen_, "Club"));
 
