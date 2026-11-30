@@ -46,6 +46,24 @@ TEST_F(LootScreenTest, ShowsTheGoldAndEveryCard) {
   EXPECT_TRUE(Shows(screen_, "Skip"));
 }
 
+TEST_F(LootScreenTest, LongCardsFitInAnEightyColumnTerminal) {
+  cards_ = {
+      Card("Continued Healing", "Heal 3 HP each round for 4 rounds.",
+           CardRarity::kRare, CardType::kHeal, 2, 3),
+      Card("Defense Potion", "Gain 4 shield each round for 5 rounds.",
+           CardRarity::kRare, CardType::kDefense, 2, 4),
+      Card("Continued Damage",
+           "Deal 3 damage to all enemies each round for 3 rounds.",
+           CardRarity::kRare, CardType::kAttack, 2, 3),
+  };
+
+  const ftxui::Screen screen = Draw(screen_);
+  for (const char* word : {"Healing", "Potion", "Damage", "rounds.", "Rare",
+                           "Skip", "Backpack"}) {
+    EXPECT_TRUE(FindText(screen, word).has_value()) << word;
+  }
+}
+
 TEST_F(LootScreenTest, ClickingACardTakesIt) {
   ASSERT_TRUE(Click(screen_, "Club"));
 
