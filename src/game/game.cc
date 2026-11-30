@@ -1,10 +1,12 @@
 #include "game/game.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "card/card_factory.h"
 #include "enemy/dragon.h"
 #include "enemy/empty_enemy.h"
 #include "enemy/giant.h"
@@ -22,6 +24,18 @@ namespace {
 constexpr int kRestHeal = 20;
 constexpr int kEntertainmentCost = 10;
 constexpr int kBossGold = 50;
+constexpr std::size_t kShopOffers = 4;
+constexpr std::size_t kLootChoices = 3;
+
+// Pick distinct cards from a catalog pool without changing the catalog.
+std::vector<Card> SampleCards(std::vector<Card> pool, std::size_t count,
+                              Rng& rng) {
+  rng.Shuffle(pool);
+  if (pool.size() > count) {
+    pool.erase(pool.begin() + count, pool.end());
+  }
+  return pool;
+}
 
 int MaxHpFor(Difficulty difficulty) {
   switch (difficulty) {
@@ -54,6 +68,9 @@ Game::Game(Difficulty difficulty, uint32_t seed)
     : difficulty_(difficulty),
       rng_(seed),
       player_("Knight", MaxHpFor(difficulty), rng_.NextU32()) {
+  for (const Card& card : CardFactory::CreateInitialDeck()) {
+    player_.GetDeck().AddCard(card);
+  }
   BuildFloor();
 }
 
@@ -90,7 +107,14 @@ std::unique_ptr<Level> Game::MakeLevel(int id, bool is_final_level) {
     return std::make_unique<Event>(id, rng_);
   }
   if (roll <= 78) {
-    return std::make_unique<Shop>(id, std::vector<Card>(), std::vector<int>());
+    std::vector<Card> cards =
+        SampleCards(CardFactory::GetShopPool(), kShopOffers, rng_);
+    std::vector<int> prices;
+    prices.reserve(cards.size());
+    for (const Card& card : cards) {
+      prices.push_back(card.GetPrice());
+    }
+    return std::make_unique<Shop>(id, std::move(cards), std::move(prices));
   }
   if (roll <= 90) {
     return std::make_unique<Rest>(id, kRestHeal);
@@ -181,6 +205,7 @@ void Game::GrantLootIfWon() {
   loot_granted_ = true;
   loot_gold_ = boss_battle_ ? kBossGold : rng_.UniformInt(10, 20) + 5 * floor_;
   player_.GainGold(loot_gold_);
+  loot_cards_ = SampleCards(CardFactory::GetRewardPool(), kLootChoices, rng_);
 }
 
 int Game::GetLootGold() const { return loot_gold_; }
