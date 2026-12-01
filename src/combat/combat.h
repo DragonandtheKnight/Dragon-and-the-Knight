@@ -1,9 +1,14 @@
 #pragma once
 
+#include <array>
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "card/card.h"
+#include "card/effect_context.h"
 #include "combat/buff.h"
+#include "combat/combat_log.h"
 #include "enemy/enemy.h"
 #include "enemy/enemy_skill.h"
 #include "player/player.h"
@@ -13,6 +18,19 @@ class Combat {
   static constexpr int kDefaultApPerTurn = 3;
   static constexpr int kMaxEnemySlots = 4;
   static constexpr int kHandSize = 5;
+
+  struct CombatantSnapshot {
+    int hp = 0;
+    int shield = 0;
+    bool is_alive = false;
+  };
+
+  struct StateSnapshot {
+    CombatantSnapshot player;
+    // Empty slots have no snapshot. Defeated enemies keep their slot.
+    std::array<std::optional<CombatantSnapshot>, kMaxEnemySlots> enemy_slots{};
+  };
+
   Combat(Player& player, const std::vector<Enemy*>& slots);
   virtual ~Combat() = default;
   void EndRound();
@@ -24,19 +42,32 @@ class Combat {
   // The card behind slot's next act, or null for a dead or empty slot.
   const Card* GetNextActCard(int slot) const;
   bool IsOver() const;
+  StateSnapshot CaptureSnapshot() const;
+  // Reports net changes for the player, then enemy slots in ascending order.
+  // For each combatant, report HP, shield, then enemy defeat.
+  static std::vector<CombatLogEntry> CompareSnapshots(
+      const StateSnapshot& before, const StateSnapshot& after);
   void StartBattle();
   bool UseCard(int card_index, int target_slot);
   Buff& GetBuff();
   const Buff& GetBuff() const;
+  const CombatLog& GetLog() const;
 
  private:
   Buff buff_;
+  CombatLog log_;
+  int round_number_ = 0;
   Player& player_;
   std::vector<Enemy*> enemies_;
   int current_ap_;
   int next_ap_;
   std::vector<EnemySkill> next_acts_;
   virtual const Card* GetSkillCard(EnemySkill skill) const;
+  void AppendLogEntry(CombatLogEntry entry);
+  // The context is used for synchronous effect execution.
+  void ConfigureEffectLogging(
+      EffectContext& context, std::string action_name, CombatLogSource source,
+      std::optional<int> source_enemy_slot = std::nullopt);
   void ResolveOneSkill(EnemySkill skill, int slot);
   void ResolveEnemySkills();
 };

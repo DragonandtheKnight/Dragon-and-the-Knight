@@ -69,9 +69,29 @@ class DestructionEffect : public CardEffect {
 
 class CardTest : public ::testing::Test {
  protected:
+  static constexpr int kBeforeEffect = -1;
+  static constexpr int kAfterEffect = -2;
+
   void AddRecordingEffect(Card& card, int id) {
+    AddRecordingEffect(card, id, context_);
+  }
+
+  void AddRecordingEffect(Card& card, int id, const EffectContext& context) {
     card.AddEffect(
-        std::make_unique<RecordingEffect>(id, calls_, clones_, context_));
+        std::make_unique<RecordingEffect>(id, calls_, clones_, context));
+  }
+
+  void RecordCallbacks(EffectContext& context, int context_id) {
+    context.before_effect = [this, &context,
+                             context_id](const EffectContext& observed) {
+      EXPECT_EQ(&observed, &context);
+      calls_.emplace_back(kBeforeEffect, context_id);
+    };
+    context.after_effect = [this, &context,
+                            context_id](const EffectContext& observed) {
+      EXPECT_EQ(&observed, &context);
+      calls_.emplace_back(kAfterEffect, context_id);
+    };
   }
 
   void ExpectMetadataEqual(const Card& actual, const Card& expected) {
@@ -142,6 +162,42 @@ TEST_F(CardTest, MultipleEffectsExecuteInInsertionOrderOnEveryApplication) {
   EXPECT_EQ(calls_,
             (EffectCalls{{3, 1}, {1, 1}, {2, 1}, {3, 2}, {1, 2}, {2, 2}}));
   EXPECT_EQ(clones_, 0);
+}
+
+TEST_F(CardTest, SharedContextCallbacksWrapEveryEffect) {
+  AddRecordingEffect(card_, 3);
+  AddRecordingEffect(card_, 1);
+  RecordCallbacks(context_, 0);
+
+  card_.ApplyEffect(context_);
+
+  const EffectCalls expected = {{kBeforeEffect, 0}, {3, 1}, {kAfterEffect, 0},
+                                {kBeforeEffect, 0}, {1, 1}, {kAfterEffect, 0}};
+  EXPECT_EQ(calls_, expected);
+}
+
+TEST_F(CardTest, PerEffectContextsUseTheirOwnCallbacks) {
+  std::vector<EffectContext> contexts(2);
+  AddRecordingEffect(card_, 3, contexts[0]);
+  AddRecordingEffect(card_, 1, contexts[1]);
+  RecordCallbacks(contexts[0], 0);
+  RecordCallbacks(contexts[1], 1);
+
+  card_.ApplyEffect(contexts);
+
+  const EffectCalls expected = {{kBeforeEffect, 0}, {3, 1}, {kAfterEffect, 0},
+                                {kBeforeEffect, 1}, {1, 1}, {kAfterEffect, 1}};
+  EXPECT_EQ(calls_, expected);
+}
+
+TEST_F(CardTest, PerEffectContextsStillApplyEffectsWithoutCallbacks) {
+  std::vector<EffectContext> contexts(2);
+  AddRecordingEffect(card_, 3, contexts[0]);
+  AddRecordingEffect(card_, 1, contexts[1]);
+
+  card_.ApplyEffect(contexts);
+
+  EXPECT_EQ(calls_, (EffectCalls{{3, 1}, {1, 1}}));
 }
 
 TEST_F(CardTest, NullEffectIsRejectedWithoutChangingExistingEffects) {

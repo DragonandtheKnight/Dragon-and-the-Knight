@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 class Player;
@@ -23,4 +24,8 @@ struct EffectContext {
   Enemy* target_enemy = nullptr;
   std::vector<Player*> player_targets;
   std::vector<Enemy*> enemy_targets;
+
+  using EffectCallback = std::function<void(const EffectContext&)>;
+  EffectCallback before_effect;
+  EffectCallback after_effect;
 };
