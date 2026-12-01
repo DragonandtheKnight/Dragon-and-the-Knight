@@ -38,6 +38,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
   sanitizers:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +59,7 @@ jobs:
           LSAN_OPTIONS: exitcode=1
 
   coverage:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
