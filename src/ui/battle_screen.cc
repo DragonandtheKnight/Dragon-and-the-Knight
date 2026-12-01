@@ -1,5 +1,6 @@
 #include "ui/battle_screen.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <string>
@@ -9,6 +10,7 @@
 #include "card/card.h"
 #include "card/card_type.h"
 #include "card/deck.h"
+#include "card/target_type.h"
 #include "combat/buff.h"
 #include "combat/combat.h"
 #include "enemy/enemy.h"
@@ -64,8 +66,21 @@ std::string NameOf(EnemyType type) {
   return "";
 }
 
+// A card that only ever acts on the player never needs an enemy picked, even
+// when its type says it is an attack or a special card.
+bool TargetsOnlySelf(const Card& card) {
+  const std::vector<TargetType> targets = card.GetEffectTargetTypes();
+  return !targets.empty() &&
+         std::all_of(targets.begin(), targets.end(), [](TargetType target) {
+           return target == TargetType::kSelf;
+         });
+}
+
 // Attacks and special cards act on the enemy the player picks.
 bool NeedsTarget(const Card& card) {
+  if (TargetsOnlySelf(card)) {
+    return false;
+  }
   return card.GetType() == CardType::kAttack ||
          card.GetType() == CardType::kSpecial;
 }

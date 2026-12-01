@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "card/card.h"
+#include "card/card_factory.h"
 #include "combat/combat.h"
 #include "enemy/empty_enemy.h"
 #include "enemy/enemy.h"
@@ -312,4 +313,59 @@ TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
     return;
   }
   FAIL() << "No seed gave a level 3 goblin a dash";
+}
+
+// Halo only ever acts on the player, so it must not ask for an enemy even
+// though it is a special card.
+TEST(BattleScreenSelfOnlyTest, SelfOnlySpecialCardIsPlayedAtOnce) {
+  Player player("Knight", 50, 3);
+  for (int i = 0; i < 5; ++i) {
+    player.GetDeck().AddCard(CardFactory::CreateHalo());
+  }
+  Goblin goblin(1, 1);
+  EmptyEnemy a(1, 0);
+  EmptyEnemy b(1, 0);
+  EmptyEnemy c(1, 0);
+  Combat combat(player, {&goblin, &a, &b, &c});
+  combat.StartBattle();
+  std::vector<Play> plays;
+  BattleScreenActions actions;
+  actions.on_play_card = [&plays](int card, int target) {
+    plays.push_back({card, target});
+  };
+  actions.on_end_turn = [] {};
+  actions.on_open_deck = [] {};
+  ftxui::Component screen =
+      MakeBattleScreen(player, combat, 1, std::move(actions));
+
+  ASSERT_TRUE(Click(screen, "Halo"));
+  ASSERT_EQ(plays.size(), 1u);
+  EXPECT_EQ(plays[0].target, -1);
+}
+
+// An all enemy card still gets the picker, even though no target is used.
+TEST(BattleScreenSelfOnlyTest, AllEnemyCardsStillAskForATarget) {
+  Player player("Knight", 50, 3);
+  for (int i = 0; i < 5; ++i) {
+    player.GetDeck().AddCard(CardFactory::CreateWhirlwind());
+  }
+  Goblin goblin(1, 1);
+  EmptyEnemy a(1, 0);
+  EmptyEnemy b(1, 0);
+  EmptyEnemy c(1, 0);
+  Combat combat(player, {&goblin, &a, &b, &c});
+  combat.StartBattle();
+  std::vector<Play> plays;
+  BattleScreenActions actions;
+  actions.on_play_card = [&plays](int card, int target) {
+    plays.push_back({card, target});
+  };
+  actions.on_end_turn = [] {};
+  actions.on_open_deck = [] {};
+  ftxui::Component screen =
+      MakeBattleScreen(player, combat, 1, std::move(actions));
+
+  ASSERT_TRUE(Click(screen, "Whirlwind"));
+  EXPECT_TRUE(plays.empty());
+  EXPECT_TRUE(Shows(screen, "Choose a target"));
 }
