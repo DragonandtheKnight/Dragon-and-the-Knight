@@ -12,7 +12,9 @@
 #include "game/game.h"
 #include "game/game_state_machine.h"
 #include "gtest/gtest.h"
+#include "map/floor_map.h"
 #include "ui/screen_text.h"
+#include "ui/widgets.h"
 
 namespace {
 
@@ -40,7 +42,6 @@ class AppTest : public testing::Test {
 
 class PostBattleLogAppTest : public AppTest {
  protected:
-  // This seed has two consecutive combat nodes on the first path.
   PostBattleLogAppTest() : AppTest(1) {}
 
   void StartFirstBattle() {
@@ -65,13 +66,14 @@ class PostBattleLogAppTest : public AppTest {
     ASSERT_EQ(app_.GetScreen(), GameScreen::kLoot);
   }
 
-  void ReachFinalBoss() {
-    ASSERT_NO_FATAL_FAILURE(StartRun());
-    for (int step = 0; step < 100; ++step) {
+  void ReachNextBattle() {
+    // Each visited map node takes at most two screen transitions.
+    for (int step = 0; step < 2 * FloorMap::kBossId; ++step) {
       SCOPED_TRACE(step);
       switch (app_.GetScreen()) {
         case GameScreen::kMap:
           Press(root_, ftxui::Event::Character('1'));
+          ASSERT_NE(app_.GetScreen(), GameScreen::kMap);
           break;
         case GameScreen::kShop:
           Press(root_, ftxui::Event::Escape);
@@ -82,23 +84,29 @@ class PostBattleLogAppTest : public AppTest {
           }
           break;
         case GameScreen::kBattle:
-          if (app_.GetGame()->IsFinalFloor() &&
-              app_.GetGame()->IsBossBattle()) {
-            return;
-          }
-          ASSERT_NO_FATAL_FAILURE(WinWithStrike());
-          break;
-        case GameScreen::kLoot:
-          Press(root_, ftxui::Event::Character('s'));
-          break;
+          return;
         case GameScreen::kFloorTransition:
           ASSERT_TRUE(Click(root_, "Continue"));
           break;
         default:
-          FAIL() << "Unexpected screen on the way to the final boss";
+          FAIL() << "Unexpected screen on the way to the next battle";
       }
     }
-    FAIL() << "The first path did not reach the final boss";
+    FAIL() << "The map route did not reach another battle";
+  }
+
+  void ReachFinalBoss() {
+    ASSERT_NO_FATAL_FAILURE(StartRun());
+    for (int battle = 0; battle < Game::kFloors * FloorMap::kBossId; ++battle) {
+      SCOPED_TRACE(battle);
+      ASSERT_NO_FATAL_FAILURE(ReachNextBattle());
+      if (app_.GetGame()->IsFinalFloor() && app_.GetGame()->IsBossBattle()) {
+        return;
+      }
+      ASSERT_NO_FATAL_FAILURE(WinWithStrike());
+      ASSERT_TRUE(Click(root_, "Skip"));
+    }
+    FAIL() << "The map route did not reach the final boss";
   }
 };
 
@@ -257,14 +265,19 @@ TEST_F(AppTest, SecondStartBeforeRedrawIsIgnored) {
 
 TEST_F(PostBattleLogAppTest, LootShowsTheFinalCardDamageAndDefeat) {
   ASSERT_NO_FATAL_FAILURE(StartFirstBattle());
+  const Combat& combat = *app_.GetGame()->GetCombat();
+  const std::string enemy_name =
+      EnemyDisplayName(combat.GetEnemy(0)->GetName());
+  ASSERT_FALSE(enemy_name.empty());
+  const std::string target = "Player -> " + enemy_name + " #1: ";
   ASSERT_NO_FATAL_FAILURE(WinWithStrike());
 
   ASSERT_TRUE(Click(root_, "View Combat Log"));
 
   const auto screen = Draw(root_);
   const auto card = FindText(screen, "Player plays Strike");
-  const auto damage = FindText(screen, "Player -> Giant Baby #1: -2 HP");
-  const auto defeat = FindText(screen, "Player -> Giant Baby #1: defeated");
+  const auto damage = FindText(screen, target + "-2 HP");
+  const auto defeat = FindText(screen, target + "defeated");
   ASSERT_TRUE(card && damage && defeat);
   EXPECT_LT(card->y, damage->y);
   EXPECT_LT(damage->y, defeat->y);
@@ -362,7 +375,7 @@ TEST_F(PostBattleLogAppTest, NextBattleStartsWithOnlyItsOwnRoundMarker) {
   ASSERT_EQ(app_.GetScreen(), GameScreen::kMap);
   ASSERT_EQ(app_.GetGame()->GetCombat(), nullptr);
 
-  Press(root_, ftxui::Event::Character('1'));
+  ASSERT_NO_FATAL_FAILURE(ReachNextBattle());
 
   ASSERT_EQ(app_.GetScreen(), GameScreen::kBattle);
   const auto& entries = app_.GetGame()->GetCombat()->GetLog().GetEntries();
