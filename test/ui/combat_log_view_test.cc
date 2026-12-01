@@ -50,6 +50,24 @@ TEST(CombatLogViewTest, ShowsAnEmptyLogMessage) {
   EXPECT_TRUE(Shows(view, "No combat events yet."));
 }
 
+TEST(CombatLogViewTest, DrawsARoundedBorderWhenThreeOrMoreRowsFit) {
+  CombatLog log;
+  AddNumberedAction(log, 1);
+  const auto view = MakeView(log);
+
+  const auto screen = Draw(view);
+  EXPECT_EQ(screen.CellAt(0, 0).character, "\u256D");
+  EXPECT_EQ(screen.CellAt(screen.dimx() - 1, 0).character, "\u256E");
+  EXPECT_EQ(screen.CellAt(0, screen.dimy() - 1).character, "\u2570");
+  EXPECT_EQ(screen.CellAt(screen.dimx() - 1, screen.dimy() - 1).character,
+            "\u256F");
+  const auto title = FindText(screen, "Combat Log");
+  const auto entry = FindText(screen, "Entry 1.");
+  ASSERT_TRUE(title && entry);
+  EXPECT_EQ(title->y, 0);
+  EXPECT_EQ(entry->y, 1);
+}
+
 TEST(CombatLogViewTest, FormatsEveryEventTypeUsingLoggedValues) {
   const struct {
     CombatLogEntry entry;
