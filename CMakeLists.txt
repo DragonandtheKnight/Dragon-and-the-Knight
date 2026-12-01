@@ -181,6 +181,7 @@ target_sources(dragon_knight_ui
     PRIVATE
         src/ui/app.cc
         src/ui/battle_screen.cc
+        src/ui/combat_log_view.cc
         src/ui/exchange_card_screen.cc
         src/ui/floor_transition_screen.cc
         src/ui/game_over_screen.cc
@@ -201,6 +202,7 @@ target_sources(dragon_knight_ui
     FILES
         src/ui/app.h
         src/ui/battle_screen.h
+        src/ui/combat_log_view.h
         src/ui/exchange_card_screen.h
         src/ui/game_over_screen.h
         src/ui/map_lines.h
@@ -392,6 +394,7 @@ add_executable(combat_tests
     test/combat/combat_test.cc
     test/combat/combat_buff_test.cc
     test/combat/combat_card_integration_test.cc
+    test/combat/combat_log_test.cc
     test/combat/damage_player_effect_test.cc
     test/combat/heal_target_effect_test.cc
     test/combat/shield_target_effect_test.cc
@@ -443,6 +446,7 @@ gtest_discover_tests(
 add_executable(dragon_knight_tests
     test/ui/app_test.cc
     test/ui/battle_screen_test.cc
+    test/ui/combat_log_view_test.cc
     test/ui/exchange_card_screen_test.cc
     test/ui/floor_transition_screen_test.cc
     test/ui/game_over_screen_test.cc

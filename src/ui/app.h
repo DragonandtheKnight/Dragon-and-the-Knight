@@ -11,6 +11,8 @@
 #include "game/rng.h"
 #include "ui/game_over_screen.h"
 
+struct CombatLogSnapshot;
+
 // Glue between the screens and the game: applies what the player chose to the
 // Game, asks GameStateMachine which screen comes next and shows it.
 class App {
@@ -45,6 +47,7 @@ class App {
   std::function<void()> on_exit_;
   Rng seeds_;
   std::unique_ptr<Game> game_;
+  std::shared_ptr<const CombatLogSnapshot> last_battle_log_;
   GameOutcome outcome_ = GameOutcome::kDefeat;
   ftxui::Component root_;
   GameScreen shown_screen_;

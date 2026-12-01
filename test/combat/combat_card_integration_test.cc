@@ -1,10 +1,16 @@
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "card/card.h"
 #include "card/card_factory.h"
 #include "combat/combat.h"
+#include "combat/combat_log.h"
 #include "enemy/empty_enemy.h"
+#include "enemy/enemy.h"
+#include "enemy/enemy_skill.h"
+#include "enemy/enemy_type.h"
 #include "enemy/goblin.h"
 #include "gtest/gtest.h"
 #include "player/player.h"
@@ -12,6 +18,83 @@
 namespace {
 
 constexpr std::uint32_t kSeed = 42;
+
+std::vector<CombatLogEntry> EntriesWithoutRoundMarkers(const Combat& combat) {
+  std::vector<CombatLogEntry> entries;
+  for (const auto& entry : combat.GetLog().GetEntries()) {
+    if (entry.type != CombatLogEventType::kRoundStarted) {
+      entries.push_back(entry);
+    }
+  }
+  return entries;
+}
+
+class CombatCardLoggingTest : public ::testing::Test {
+ protected:
+  void StartWithCard(const Card& card) {
+    player_.GetDeck().AddCard(card);
+    combat_.StartBattle();
+  }
+
+  const std::vector<CombatLogEntry>& Entries() const {
+    return combat_.GetLog().GetEntries();
+  }
+
+  std::vector<CombatLogEntry> EffectEntries() const {
+    std::vector<CombatLogEntry> entries;
+    for (const auto& entry : Entries()) {
+      if (entry.type != CombatLogEventType::kCardPlayed &&
+          entry.type != CombatLogEventType::kRoundStarted) {
+        entries.push_back(entry);
+      }
+    }
+    return entries;
+  }
+
+  Player player_{"Knight", 100, kSeed};
+  Goblin first_{1, kSeed};
+  Goblin second_{1, kSeed + 1};
+  EmptyEnemy empty_{0, kSeed + 2};
+  Combat combat_{player_, {&first_, &empty_, &empty_, &second_}};
+};
+
+using CombatPlayerActionLoggingTest = CombatCardLoggingTest;
+using CombatRoundLoggingTest = CombatCardLoggingTest;
+
+class EnemyWithFixedSkill : public Enemy {
+ public:
+  EnemyWithFixedSkill(EnemyType type, EnemySkill skill)
+      : Enemy(type, 30, 1, 1, kSeed), skill_(skill) {}
+
+  EnemySkill CalculateMove() override { return skill_; }
+
+ private:
+  EnemySkill skill_;
+};
+
+void ExpectLoggedChange(const CombatLogEntry& entry, CombatLogEventType type,
+                        const char* action_name, int amount,
+                        CombatLogTarget target,
+                        std::optional<int> enemy_slot = std::nullopt) {
+  EXPECT_EQ(entry.type, type);
+  EXPECT_EQ(entry.action_name, action_name);
+  EXPECT_EQ(entry.amount, amount);
+  EXPECT_EQ(entry.target, target);
+  EXPECT_EQ(entry.enemy_slot, enemy_slot);
+}
+
+void ExpectLoggedSource(const CombatLogEntry& entry, CombatLogSource source,
+                        std::optional<int> source_enemy_slot = std::nullopt) {
+  EXPECT_EQ(entry.source, source);
+  EXPECT_EQ(entry.source_enemy_slot, source_enemy_slot);
+}
+
+void ExpectLoggedAction(const CombatLogEntry& entry, CombatLogEventType type,
+                        const char* action_name, CombatLogSource source,
+                        std::optional<int> source_enemy_slot = std::nullopt) {
+  ExpectLoggedChange(entry, type, action_name, 0, CombatLogTarget::kNone);
+  ExpectLoggedSource(entry, source, source_enemy_slot);
+}
 
 }  // namespace
 
@@ -221,4 +304,315 @@ TEST(CombatCardIntegrationTest, PreservesCompatibilityWithEnemySkillCards) {
   combat.EndRound();
   // Level 1 goblin always deals 5 damage via DamagePlayerEffect.
   EXPECT_EQ(player.GetHp(), 95);
+}
+
+TEST_F(CombatCardLoggingTest, NewCombatStartsWithAnEmptyLog) {
+  EXPECT_TRUE(Entries().empty());
+}
+
+TEST_F(CombatCardLoggingTest, StrikeLogsActualHpLost) {
+  StartWithCard(CardFactory::CreateStrike());
+
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 1u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Strike", 5,
+                     CombatLogTarget::kEnemy, 0);
+}
+
+TEST_F(CombatCardLoggingTest, PartiallyBlockedStrikeLogsHpAndShieldLost) {
+  first_.AddShield(2);
+  StartWithCard(CardFactory::CreateStrike());
+
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 2u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Strike", 3,
+                     CombatLogTarget::kEnemy, 0);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kShieldLost, "Strike", 2,
+                     CombatLogTarget::kEnemy, 0);
+}
+
+TEST_F(CombatCardLoggingTest, FullyBlockedStrikeLogsOnlyShieldLost) {
+  first_.AddShield(7);
+  StartWithCard(CardFactory::CreateStrike());
+
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 1u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kShieldLost, "Strike", 5,
+                     CombatLogTarget::kEnemy, 0);
+}
+
+TEST_F(CombatCardLoggingTest, RecoveryLogsOnlyHpRestored) {
+  player_.TakeDamage(2);
+  player_.GetDeck().AddCard(CardFactory::CreateRecovery());
+  StartWithCard(CardFactory::CreateRecovery());
+
+  ASSERT_TRUE(combat_.UseCard(0, -1));
+  ASSERT_TRUE(combat_.UseCard(0, -1));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 1u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kHeal, "Recovery", 2,
+                     CombatLogTarget::kPlayer);
+}
+
+TEST_F(CombatCardLoggingTest, DefendLogsActualShieldGained) {
+  player_.AddShield(2);
+  StartWithCard(CardFactory::CreateDefend());
+
+  ASSERT_TRUE(combat_.UseCard(0, -1));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 1u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kShieldGained, "Defend", 5,
+                     CombatLogTarget::kPlayer);
+}
+
+TEST_F(CombatCardLoggingTest, LifeDrainLogsEffectsInExecutionOrder) {
+  player_.TakeDamage(15);
+  StartWithCard(CardFactory::CreateLifeDrain());
+
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 2u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Life Drain", 5,
+                     CombatLogTarget::kEnemy, 0);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kHeal, "Life Drain", 2,
+                     CombatLogTarget::kPlayer);
+}
+
+TEST_F(CombatCardLoggingTest, WhirlwindLogsEachOccupiedEnemySlot) {
+  StartWithCard(CardFactory::CreateWhirlwind());
+
+  ASSERT_TRUE(combat_.UseCard(0, -1));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 2u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Whirlwind", 3,
+                     CombatLogTarget::kEnemy, 0);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Whirlwind", 3,
+                     CombatLogTarget::kEnemy, 3);
+}
+
+TEST_F(CombatCardLoggingTest, LethalStrikeLogsActualDamageAndDefeatOnce) {
+  first_.TakeDamage(first_.GetHp() - 2);
+  player_.GetDeck().AddCard(CardFactory::CreateStrike());
+  StartWithCard(CardFactory::CreateStrike());
+
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+  EXPECT_FALSE(first_.IsAlive());
+  EXPECT_FALSE(combat_.UseCard(0, 0));
+  ASSERT_TRUE(combat_.UseCard(0, 3));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 3u);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Strike", 2,
+                     CombatLogTarget::kEnemy, 0);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kEnemyDefeated, "Strike",
+                     0, CombatLogTarget::kEnemy, 0);
+  ExpectLoggedChange(entries[2], CombatLogEventType::kDamage, "Strike", 5,
+                     CombatLogTarget::kEnemy, 3);
+}
+
+TEST_F(CombatCardLoggingTest, RejectedPlaysLeaveTheLogUnchanged) {
+  StartWithCard(CardFactory::CreateStrike());
+  const auto count = Entries().size();
+
+  EXPECT_FALSE(combat_.UseCard(-1, 0));
+  EXPECT_FALSE(combat_.UseCard(0, -1));
+  EXPECT_FALSE(combat_.UseCard(0, 1));
+  EXPECT_FALSE(combat_.UseCard(0, Combat::kMaxEnemySlots));
+
+  EXPECT_EQ(Entries().size(), count);
+  EXPECT_TRUE(EntriesWithoutRoundMarkers(combat_).empty());
+}
+
+TEST_F(CombatCardLoggingTest, StartBattleClearsThePreviousLog) {
+  StartWithCard(CardFactory::CreateDefend());
+  ASSERT_TRUE(combat_.UseCard(0, -1));
+  ASSERT_FALSE(Entries().empty());
+
+  combat_.StartBattle();
+
+  EXPECT_TRUE(EntriesWithoutRoundMarkers(combat_).empty());
+}
+
+TEST_F(CombatPlayerActionLoggingTest, LogsCardPlayedBeforeAllLifeDrainEffects) {
+  player_.TakeDamage(15);
+  StartWithCard(CardFactory::CreateLifeDrain());
+
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+
+  const auto entries = EntriesWithoutRoundMarkers(combat_);
+  ASSERT_EQ(entries.size(), 3u);
+  ExpectLoggedAction(entries[0], CombatLogEventType::kCardPlayed, "Life Drain",
+                     CombatLogSource::kPlayer);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Life Drain", 5,
+                     CombatLogTarget::kEnemy, 0);
+  ExpectLoggedSource(entries[1], CombatLogSource::kPlayer);
+  ExpectLoggedChange(entries[2], CombatLogEventType::kHeal, "Life Drain", 2,
+                     CombatLogTarget::kPlayer);
+  ExpectLoggedSource(entries[2], CombatLogSource::kPlayer);
+}
+
+TEST_F(CombatPlayerActionLoggingTest, FullHealthRecoveryStillLogsCardPlayed) {
+  StartWithCard(CardFactory::CreateRecovery());
+
+  ASSERT_TRUE(combat_.UseCard(0, -1));
+
+  const auto entries = EntriesWithoutRoundMarkers(combat_);
+  ASSERT_EQ(entries.size(), 1u);
+  ExpectLoggedAction(entries[0], CombatLogEventType::kCardPlayed, "Recovery",
+                     CombatLogSource::kPlayer);
+}
+
+TEST_F(CombatPlayerActionLoggingTest, StateChangeIdentifiesPlayerAsSource) {
+  StartWithCard(CardFactory::CreateStrike());
+
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+
+  const auto entries = EffectEntries();
+  ASSERT_EQ(entries.size(), 1u);
+  ExpectLoggedSource(entries[0], CombatLogSource::kPlayer);
+}
+
+TEST_F(CombatPlayerActionLoggingTest, RejectedPlayDoesNotAppendToExistingLog) {
+  StartWithCard(CardFactory::CreateStrike());
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+  const auto count = Entries().size();
+  ASSERT_FALSE(EntriesWithoutRoundMarkers(combat_).empty());
+
+  EXPECT_FALSE(combat_.UseCard(0, 0));
+
+  EXPECT_EQ(Entries().size(), count);
+}
+
+TEST(CombatEnemyActionLoggingTest, GoblinAttackLogsActualHpAndShieldLost) {
+  Player player("Knight", 100, kSeed);
+  player.AddShield(2);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed + 1);
+  Combat combat(player, {&empty, &empty, &goblin, &empty});
+  combat.StartBattle();
+
+  combat.EndRound();
+
+  EXPECT_EQ(player.GetHp(), 97);
+  const auto entries = EntriesWithoutRoundMarkers(combat);
+  ASSERT_EQ(entries.size(), 3u);
+  ExpectLoggedAction(entries[0], CombatLogEventType::kEnemyAction, "Goblin hit",
+                     CombatLogSource::kEnemy, 2);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Goblin hit", 3,
+                     CombatLogTarget::kPlayer);
+  ExpectLoggedSource(entries[1], CombatLogSource::kEnemy, 2);
+  ExpectLoggedChange(entries[2], CombatLogEventType::kShieldLost, "Goblin hit",
+                     2, CombatLogTarget::kPlayer);
+  ExpectLoggedSource(entries[2], CombatLogSource::kEnemy, 2);
+}
+
+TEST(CombatEnemyActionLoggingTest, GiantDefendLogsShieldGainedByTheEffect) {
+  Player player("Knight", 100, kSeed);
+  EnemyWithFixedSkill giant(EnemyType::kGiantBaby, EnemySkill::kGiantDefendLv1);
+  giant.AddShield(5);
+  EmptyEnemy empty(0, kSeed + 1);
+  Combat combat(player, {&empty, &giant, &empty, &empty});
+  combat.StartBattle();
+
+  combat.EndRound();
+
+  EXPECT_EQ(giant.GetShield(), 12);
+  const auto entries = EntriesWithoutRoundMarkers(combat);
+  ASSERT_EQ(entries.size(), 2u);
+  ExpectLoggedAction(entries[0], CombatLogEventType::kEnemyAction,
+                     "Giant defend", CombatLogSource::kEnemy, 1);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kShieldGained,
+                     "Giant defend", 12, CombatLogTarget::kEnemy, 1);
+  ExpectLoggedSource(entries[1], CombatLogSource::kEnemy, 1);
+}
+
+TEST(CombatEnemyActionLoggingTest, LogsEnemiesInOrderAndCreditsHealToCaster) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  goblin.TakeDamage(2);
+  EnemyWithFixedSkill shaman(EnemyType::kShaman, EnemySkill::kShamanHealAllLv1);
+  EmptyEnemy empty(0, kSeed + 1);
+  Combat combat(player, {&goblin, &empty, &empty, &shaman});
+  combat.StartBattle();
+
+  combat.EndRound();
+
+  EXPECT_EQ(player.GetHp(), 95);
+  EXPECT_EQ(goblin.GetHp(), goblin.GetMaxHp());
+  const auto entries = EntriesWithoutRoundMarkers(combat);
+  ASSERT_EQ(entries.size(), 4u);
+  ExpectLoggedAction(entries[0], CombatLogEventType::kEnemyAction, "Goblin hit",
+                     CombatLogSource::kEnemy, 0);
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Goblin hit", 5,
+                     CombatLogTarget::kPlayer);
+  ExpectLoggedSource(entries[1], CombatLogSource::kEnemy, 0);
+  ExpectLoggedAction(entries[2], CombatLogEventType::kEnemyAction,
+                     "Shaman heal all", CombatLogSource::kEnemy, 3);
+  ExpectLoggedChange(entries[3], CombatLogEventType::kHeal, "Shaman heal all",
+                     2, CombatLogTarget::kEnemy, 0);
+  ExpectLoggedSource(entries[3], CombatLogSource::kEnemy, 3);
+}
+
+TEST(CombatEnemyActionLoggingTest, SkipsDefeatedAndEmptySlots) {
+  Player player("Knight", 100, kSeed);
+  Goblin goblin(1, kSeed);
+  EmptyEnemy empty(0, kSeed + 1);
+  Combat combat(player, {&empty, &goblin, &empty, &empty});
+  combat.StartBattle();
+  ASSERT_EQ(combat.GetNextAct(1), EnemySkill::kGoblinHitLv1);
+  goblin.TakeDamage(goblin.GetHp());
+
+  combat.EndRound();
+
+  EXPECT_EQ(player.GetHp(), 100);
+  EXPECT_TRUE(EntriesWithoutRoundMarkers(combat).empty());
+}
+
+TEST_F(CombatRoundLoggingTest, StartBattleReplacesLogWithRoundOne) {
+  StartWithCard(CardFactory::CreateDefend());
+  ASSERT_TRUE(combat_.UseCard(0, -1));
+  combat_.EndRound();
+  ASSERT_FALSE(EntriesWithoutRoundMarkers(combat_).empty());
+
+  combat_.StartBattle();
+
+  ASSERT_EQ(Entries().size(), 1u);
+  ExpectLoggedAction(Entries()[0], CombatLogEventType::kRoundStarted, "",
+                     CombatLogSource::kNone);
+  EXPECT_EQ(Entries()[0].round_number, 1);
+}
+
+TEST_F(CombatRoundLoggingTest, PlayerAndEnemyActionsAndEffectsUseCurrentRound) {
+  StartWithCard(CardFactory::CreateStrike());
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+  combat_.EndRound();
+  ASSERT_TRUE(combat_.UseCard(0, 0));
+
+  const auto entries = EntriesWithoutRoundMarkers(combat_);
+  ASSERT_EQ(entries.size(), 8u);
+  const std::vector<CombatLogEventType> types = {
+      CombatLogEventType::kCardPlayed,  CombatLogEventType::kDamage,
+      CombatLogEventType::kEnemyAction, CombatLogEventType::kDamage,
+      CombatLogEventType::kEnemyAction, CombatLogEventType::kDamage,
+      CombatLogEventType::kCardPlayed,  CombatLogEventType::kDamage};
+  const std::vector<int> rounds = {1, 1, 1, 1, 1, 1, 2, 2};
+  for (std::size_t i = 0; i < entries.size(); ++i) {
+    EXPECT_EQ(entries[i].type, types[i]);
+    EXPECT_EQ(entries[i].round_number, rounds[i]);
+  }
+  ASSERT_EQ(Entries().size(), 10u);
+  EXPECT_EQ(Entries()[0].type, CombatLogEventType::kRoundStarted);
+  EXPECT_EQ(Entries()[0].round_number, 1);
+  EXPECT_EQ(Entries()[7].type, CombatLogEventType::kRoundStarted);
+  EXPECT_EQ(Entries()[7].round_number, 2);
 }

@@ -187,6 +187,67 @@ TEST(CombatIsOverTest, IsOverWhenThePlayerDies) {
   EXPECT_TRUE(combat.IsOver());
 }
 
+TEST(CombatSnapshotTest, CapturesPlayerAndOccupiedEnemySlots) {
+  Player player("Knight", 100, kSeed);
+  Goblin left(1, kSeed);
+  Goblin right(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  Combat combat(player, {&left, &empty, &right, &empty});
+  player.TakeDamage(17);
+  player.AddShield(6);
+  left.TakeDamage(4);
+  left.AddShield(2);
+  right.TakeDamage(9);
+  right.AddShield(3);
+
+  const auto snapshot = combat.CaptureSnapshot();
+
+  EXPECT_EQ(snapshot.player.hp, 83);
+  EXPECT_EQ(snapshot.player.shield, 6);
+  EXPECT_TRUE(snapshot.player.is_alive);
+  EXPECT_FALSE(snapshot.enemy_slots[1].has_value());
+  EXPECT_FALSE(snapshot.enemy_slots[3].has_value());
+  ASSERT_TRUE(snapshot.enemy_slots[0].has_value());
+  EXPECT_EQ(snapshot.enemy_slots[0]->hp, left.GetMaxHp() - 4);
+  EXPECT_EQ(snapshot.enemy_slots[0]->shield, 2);
+  EXPECT_TRUE(snapshot.enemy_slots[0]->is_alive);
+  ASSERT_TRUE(snapshot.enemy_slots[2].has_value());
+  EXPECT_EQ(snapshot.enemy_slots[2]->hp, right.GetMaxHp() - 9);
+  EXPECT_EQ(snapshot.enemy_slots[2]->shield, 3);
+  EXPECT_TRUE(snapshot.enemy_slots[2]->is_alive);
+}
+
+TEST(CombatSnapshotTest, SavedSnapshotKeepsValuesAfterCombatantsChange) {
+  Player player("Knight", 100, kSeed);
+  Goblin enemy(1, kSeed);
+  EmptyEnemy empty(0, kSeed);
+  Combat combat(player, {&empty, &enemy, &empty, &empty});
+  const int enemy_hp = enemy.GetHp();
+  player.AddShield(5);
+  enemy.AddShield(4);
+  const auto before = combat.CaptureSnapshot();
+
+  player.TakeDamage(105);
+  enemy.TakeDamage(enemy_hp + 4);
+  const auto after = combat.CaptureSnapshot();
+
+  EXPECT_EQ(before.player.hp, 100);
+  EXPECT_EQ(before.player.shield, 5);
+  EXPECT_TRUE(before.player.is_alive);
+  EXPECT_EQ(after.player.hp, 0);
+  EXPECT_EQ(after.player.shield, 0);
+  EXPECT_FALSE(after.player.is_alive);
+
+  ASSERT_TRUE(before.enemy_slots[1].has_value());
+  EXPECT_EQ(before.enemy_slots[1]->hp, enemy_hp);
+  EXPECT_EQ(before.enemy_slots[1]->shield, 4);
+  EXPECT_TRUE(before.enemy_slots[1]->is_alive);
+  ASSERT_TRUE(after.enemy_slots[1].has_value());
+  EXPECT_EQ(after.enemy_slots[1]->hp, 0);
+  EXPECT_EQ(after.enemy_slots[1]->shield, 0);
+  EXPECT_FALSE(after.enemy_slots[1]->is_alive);
+}
+
 TEST(CombatStartBattleTest, DrawsAHandOfHandSize) {
   Player player("Knight", 100, kSeed);
   EmptyEnemy empty(0, kSeed);

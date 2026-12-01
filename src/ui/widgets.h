@@ -4,11 +4,14 @@
 #include <string>
 #include <vector>
 
+#include "enemy/enemy_type.h"
 #include "ftxui/component/component_base.hpp"
 #include "ftxui/dom/elements.hpp"
 
 class Card;
 class Player;
+
+std::string EnemyDisplayName(EnemyType type);
 
 struct KeyHint {
   std::string keys;

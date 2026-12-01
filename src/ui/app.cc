@@ -12,6 +12,7 @@
 #include "level/level.h"
 #include "level/level_type.h"
 #include "ui/battle_screen.h"
+#include "ui/combat_log_view.h"
 #include "ui/exchange_card_screen.h"
 #include "ui/floor_transition_screen.h"
 #include "ui/inventory_screen.h"
@@ -84,6 +85,7 @@ void App::ShowCurrentScreen() {
 }
 
 void App::StartRun() {
+  last_battle_log_.reset();
   game_ = std::make_unique<Game>(difficulty_, seeds_.NextU32());
   state_machine_.Handle(GameEvent::kConfirmNewGame);
 }
@@ -95,6 +97,7 @@ void App::EnterLevel(int id) {
   const Level& level = *game_->GetCurrentLevel();
   switch (level.GetType()) {
     case LevelType::kCombat:
+      last_battle_log_.reset();
       state_machine_.Handle(level.IsFinalLevel() ? GameEvent::kEnterBossBattle
                                                  : GameEvent::kEnterBattle);
       return;
@@ -110,17 +113,18 @@ void App::EnterLevel(int id) {
 }
 
 void App::CheckBattleEnd() {
-  switch (game_->GetBattleResult()) {
-    case BattleResult::kWon:
-      state_machine_.Handle(GameEvent::kWinBattle);
-      return;
-    case BattleResult::kLost:
-      outcome_ = GameOutcome::kDefeat;
-      state_machine_.Handle(GameEvent::kLoseBattle);
-      return;
-    case BattleResult::kNone:
-    case BattleResult::kOngoing:
-      return;
+  const BattleResult result = game_->GetBattleResult();
+  if (result == BattleResult::kNone || result == BattleResult::kOngoing) {
+    return;
+  }
+
+  last_battle_log_ = std::make_shared<const CombatLogSnapshot>(
+      CaptureCombatLogSnapshot(*game_->GetCombat()));
+  if (result == BattleResult::kWon) {
+    state_machine_.Handle(GameEvent::kWinBattle);
+  } else {
+    outcome_ = GameOutcome::kDefeat;
+    state_machine_.Handle(GameEvent::kLoseBattle);
   }
 }
 
@@ -214,8 +218,10 @@ ftxui::Component App::MakeCurrentScreen() {
       actions.on_open_backpack = [this] {
         state_machine_.Handle(GameEvent::kOpenBackpack);
       };
-      return MakeLootScreen(game_->GetLootGold(), game_->GetLootCards(),
-                            std::move(actions));
+      return WithPostBattleLog(
+          MakeLootScreen(game_->GetLootGold(), game_->GetLootCards(),
+                         std::move(actions)),
+          last_battle_log_);
     }
 
     case GameScreen::kExchangeCard: {
@@ -267,16 +273,18 @@ ftxui::Component App::MakeCurrentScreen() {
             }
           });
 
-    case GameScreen::kGameOver:
-      return MakeGameOverScreen(
-          outcome_, game_->GetPlayer().GetTotalGoldGained(), game_->GetFloor(),
-          // The Game Over screen copies the totals it shows, so the run can
-          // end before it is replaced.
-          [this] {
-            if (state_machine_.Handle(GameEvent::kBack)) {
-              game_.reset();
-            }
-          });
+    case GameScreen::kGameOver: {
+      auto back = [this] {
+        if (state_machine_.Handle(GameEvent::kBack)) {
+          game_.reset();
+          last_battle_log_.reset();
+        }
+      };
+      return WithPostBattleLog(
+          MakeGameOverScreen(outcome_, game_->GetPlayer().GetTotalGoldGained(),
+                             game_->GetFloor(), std::move(back)),
+          last_battle_log_);
+    }
   }
   throw std::logic_error("App has no screen for the current state");
 }

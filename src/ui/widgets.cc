@@ -84,6 +84,44 @@ ftxui::Element ColoredWindow(ftxui::Element title, ftxui::Element content,
 
 }  // namespace
 
+std::string EnemyDisplayName(EnemyType type) {
+  switch (type) {
+    case EnemyType::kEmpty:
+      return "";
+    case EnemyType::kGiantBaby:
+      return "Giant Baby";
+    case EnemyType::kGiant:
+      return "Giant";
+    case EnemyType::kGiantKing:
+      return "Giant King";
+    case EnemyType::kSlime:
+      return "Slime";
+    case EnemyType::kSlimeHuge:
+      return "Huge Slime";
+    case EnemyType::kSlimeKing:
+      return "Slime King";
+    case EnemyType::kGoblin:
+      return "Goblin";
+    case EnemyType::kGoblinCaptain:
+      return "Goblin Captain";
+    case EnemyType::kGoblinKing:
+      return "Goblin King";
+    case EnemyType::kShaman:
+      return "Shaman";
+    case EnemyType::kShamanLeader:
+      return "Shaman Leader";
+    case EnemyType::kShamanKing:
+      return "Shaman King";
+    case EnemyType::kDragonBaby:
+      return "Baby Dragon";
+    case EnemyType::kDragonAdult:
+      return "Dragon";
+    case EnemyType::kDragonKing:
+      return "Dragon King";
+  }
+  return "";
+}
+
 ftxui::Element RenderStatusBar(const Player& player,
                                const std::string& location,
                                const std::string& progress) {
