@@ -110,11 +110,11 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
           const bool targeted = state->targeting_card != kNoCard && focused;
           ftxui::Element box =
               ftxui::window(
-                  // Block sits in the border to leave room for the intent.
+                  // Shield sits in the border to leave room for the intent.
                   ftxui::hbox({
                       ftxui::text(" " + std::to_string(slot + 1) + " "),
-                      ftxui::text("Block " + std::to_string(enemy.GetShield()) +
-                                  " ") |
+                      ftxui::text("Shield " +
+                                  std::to_string(enemy.GetShield()) + " ") |
                           ftxui::color(ftxui::Color::Blue),
                   }),
                   ftxui::vbox({
@@ -220,7 +220,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
             ftxui::text(" " + player.GetName() + " "),
             ftxui::vbox({
                 HpBar(player.GetHp(), player.GetMaxHp(), ftxui::Color::Green),
-                ftxui::text("Block " + std::to_string(player.GetShield())) |
+                ftxui::text("Shield " + std::to_string(player.GetShield())) |
                     ftxui::color(ftxui::Color::Blue),
                 ftxui::vbox(std::move(buffs)),
             })) |

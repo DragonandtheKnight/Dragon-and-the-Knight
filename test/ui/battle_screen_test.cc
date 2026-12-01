@@ -193,7 +193,7 @@ TEST_F(BattleScreenTest, RedrawShowsTheChangedBattle) {
   goblin_.TakeDamage(3);
   player_.AddShield(4);
 
-  EXPECT_TRUE(Shows(screen_, "Block 4"));
+  EXPECT_TRUE(Shows(screen_, "Shield 4"));
   EXPECT_TRUE(Shows(screen_, "HP " + std::to_string(goblin_.GetHp())));
 }
 
@@ -271,10 +271,10 @@ TEST(BattleScreenNoActionsTest, MissingCallbacksDoNothing) {
   EXPECT_NO_THROW(Press(screen, ftxui::Event::Character('b')));
 }
 
-TEST_F(BattleScreenTest, EnemyBlockIsShownOnItsFrame) {
+TEST_F(BattleScreenTest, EnemyShieldIsShownOnItsFrame) {
   goblin_.AddShield(7);
 
-  EXPECT_TRUE(Shows(screen_, " 1 Block 7 "));
+  EXPECT_TRUE(Shows(screen_, " 1 Shield 7 "));
 }
 
 TEST_F(BattleScreenTest, KeyHintsFitOnTheScreen) {
