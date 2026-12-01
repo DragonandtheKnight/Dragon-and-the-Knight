@@ -29,9 +29,8 @@ int FirstLivingEnemy(const Combat& combat) {
   return -1;
 }
 
-// Enters the first battle and wins it with one Strike before enemies act.
-void WinFirstBattle(Game& game) {
-  ASSERT_TRUE(game.EnterLevel(game.GetMap().GetAvailablePaths().front()));
+void WinCurrentBattle(Game& game) {
+  ASSERT_NE(game.GetCombat(), nullptr);
   const Combat& combat = *game.GetCombat();
   const int target = FirstLivingEnemy(combat);
   ASSERT_GE(target, 0);
@@ -43,6 +42,7 @@ void WinFirstBattle(Game& game) {
     ++strike;
   }
   ASSERT_LT(strike, static_cast<int>(hand.size()));
+  // Put the fight one Strike from victory, then use the actual player card.
   for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
     Enemy* enemy = combat.GetEnemy(slot);
     if (enemy->IsAlive()) {
@@ -50,8 +50,15 @@ void WinFirstBattle(Game& game) {
       enemy->TakeDamage(enemy->GetHp() - (slot == target ? 1 : 0));
     }
   }
+  EXPECT_TRUE(game.GetLootCards().empty());
   ASSERT_TRUE(game.PlayCard(strike, target));
   ASSERT_EQ(game.GetBattleResult(), BattleResult::kWon);
+}
+
+// Enters the first battle and wins it with one Strike before enemies act.
+void WinFirstBattle(Game& game) {
+  ASSERT_TRUE(game.EnterLevel(game.GetMap().GetAvailablePaths().front()));
+  WinCurrentBattle(game);
 }
 
 }  // namespace
@@ -161,10 +168,7 @@ TEST(GameTest, FirstColumnLevelStartsABattle) {
 TEST(GameTest, WinningOffersTwoDistinctCardsAndAllowsAnExchange) {
   Game game(Difficulty::kSimple, kSeed);
   EXPECT_TRUE(game.GetLootCards().empty());
-  WinFirstBattle(game);
-  if (HasFatalFailure()) {
-    return;
-  }
+  ASSERT_NO_FATAL_FAILURE(WinFirstBattle(game));
 
   const auto& rewards = game.GetLootCards();
   ASSERT_EQ(rewards.size(), 2u);
@@ -216,6 +220,49 @@ TEST(GameTest, TakingTheRecoveryEndsTheChoice) {
   EXPECT_TRUE(game.GetLootCards().empty());
   EXPECT_FALSE(game.PickLootCard(0));
   EXPECT_FALSE(game.TakeLootRecovery());
+}
+
+TEST(GameTest, FinishingBossLootRestoresFullHealthOnEveryFloor) {
+  Game game(Difficulty::kSimple, kSeed);
+  const Player& player = game.GetPlayer();
+
+  for (int floor = 1; floor <= Game::kFloors; ++floor) {
+    SCOPED_TRACE(floor);
+    EXPECT_EQ(game.GetFloor(), floor);
+
+    // The highest available node is on the next column, or the boss.
+    for (int column = 0; column < FloorMap::kColumns; ++column) {
+      const auto paths = game.GetMap().GetAvailablePaths();
+      ASSERT_FALSE(paths.empty());
+      ASSERT_TRUE(game.EnterLevel(paths.back()));
+      if (game.GetCombat() != nullptr) {
+        ASSERT_NO_FATAL_FAILURE(WinCurrentBattle(game));
+        game.FinishLoot();
+      }
+    }
+
+    ASSERT_TRUE(game.EnterLevel(FloorMap::kBossId));
+    ASSERT_TRUE(game.IsBossBattle());
+    // A dragon may fly first, in which case it attacks on the next turn.
+    for (int i = 0; i < 2 && player.GetHp() == player.GetMaxHp(); ++i) {
+      ASSERT_TRUE(game.EndTurn());
+    }
+    const int wounded_hp = player.GetHp();
+    ASSERT_GT(wounded_hp, 0);
+    ASSERT_LT(wounded_hp, player.GetMaxHp());
+    game.FinishLoot();
+    EXPECT_EQ(player.GetHp(), wounded_hp);
+
+    ASSERT_NO_FATAL_FAILURE(WinCurrentBattle(game));
+    EXPECT_EQ(player.GetHp(), wounded_hp);
+    game.FinishLoot();
+    EXPECT_EQ(player.GetHp(), player.GetMaxHp());
+
+    if (!game.IsFinalFloor()) {
+      ASSERT_TRUE(game.NextFloor());
+      EXPECT_EQ(player.GetHp(), player.GetMaxHp());
+    }
+  }
 }
 
 TEST(GameTest, CannotLeaveAnUnfinishedBattle) {

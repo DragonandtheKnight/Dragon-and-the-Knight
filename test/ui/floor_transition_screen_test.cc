@@ -10,6 +10,20 @@ TEST(FloorTransitionScreenTest, NamesTheClearedAndTheNextFloor) {
 
   EXPECT_TRUE(Shows(screen, "Floor 1 Cleared"));
   EXPECT_TRUE(Shows(screen, "floor 2"));
+  EXPECT_TRUE(Shows(screen, "HP fully restored."));
+}
+
+TEST(FloorTransitionScreenTest, ShowsOnlyTheClearedFloorsStory) {
+  const auto first = MakeFloorTransitionScreen(1, false, {});
+  const auto second = MakeFloorTransitionScreen(2, false, {});
+  const auto third = MakeFloorTransitionScreen(3, true, {});
+
+  EXPECT_TRUE(Shows(first, "[Floor 1 story goes here.]"));
+  EXPECT_TRUE(Shows(second, "[Floor 2 story goes here.]"));
+  EXPECT_TRUE(Shows(third, "[Floor 3 story goes here.]"));
+  EXPECT_FALSE(Shows(first, "[Floor 2 story goes here.]"));
+  EXPECT_FALSE(Shows(second, "[Floor 3 story goes here.]"));
+  EXPECT_FALSE(Shows(third, "[Floor 1 story goes here.]"));
 }
 
 TEST(FloorTransitionScreenTest, FinalFloorEndsTheJourney) {
@@ -17,6 +31,7 @@ TEST(FloorTransitionScreenTest, FinalFloorEndsTheJourney) {
 
   EXPECT_TRUE(Shows(screen, "Floor 3 Cleared"));
   EXPECT_TRUE(Shows(screen, "journey ends"));
+  EXPECT_TRUE(Shows(screen, "HP fully restored."));
 }
 
 TEST(FloorTransitionScreenTest, EnterAndClickContinue) {

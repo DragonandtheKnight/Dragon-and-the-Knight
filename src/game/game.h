@@ -83,7 +83,8 @@ class Game {
   bool PickLootCard(int index);
   // Takes the recovery instead of a card.
   bool TakeLootRecovery();
-  // Ends the battle and drops any loot card not taken.
+  // Ends the battle and drops any unclaimed loot. Fully heals the player
+  // when settling a floor boss's victory loot.
   void FinishLoot();
 
   // Shop. GetShop is null unless the current level is a shop.
