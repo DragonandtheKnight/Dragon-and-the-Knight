@@ -61,8 +61,8 @@ void Deck::ReshuffleDiscardPile() {
     return;
   }
 
-  // Move discarded cards into the draw pile
-  draw_pile_ = std::move(discard_pile_);
+  // Draw only reshuffles when the draw pile is empty.
+  draw_pile_.swap(discard_pile_);
 
   // Shuffle the new draw pile
   Shuffle();
@@ -94,3 +94,7 @@ void Deck::DiscardHand() {
 }
 
 const std::vector<Card>& Deck::GetHand() const { return hand_; }
+
+std::size_t Deck::GetDrawPileSize() const { return draw_pile_.size(); }
+
+std::size_t Deck::GetDiscardPileSize() const { return discard_pile_.size(); }
