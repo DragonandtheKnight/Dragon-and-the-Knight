@@ -201,8 +201,8 @@ TEST(AdditionalCardTest, FortressMetadata) {
 
 TEST(AdditionalCardTest, ExecutionMetadata) {
   const Card card = CardFactory::CreateExecution();
-  ExpectMetadata(card, "Execution", CardRarity::kVeryRare, CardType::kAttack, 3,
-                 80, 34, {TargetType::kSingleEnemy});
+  ExpectMetadata(card, "Execution", CardRarity::kEpic, CardType::kAttack, 3,
+                 120, 34, {TargetType::kSingleEnemy});
   ExpectDescription(card,
                     {R"(\b34\b)", "damage", "(one|single|an?|target) enemy"});
 }

@@ -230,7 +230,7 @@ Card CardFactory::CreateHealingPotion() {
   constexpr int kHealing = 3;
   constexpr int kRounds = 5;
   Card card("Healing Potion", "Heal 3 HP each round for 5 rounds.",
-            CardRarity::kRare, CardType::kHeal, 1, kHealing);
+            CardRarity::kCommon, CardType::kHeal, 1, kHealing);
   return MakeBuffCard(std::move(card), kRounds,
                       std::make_unique<HealEffect>(kHealing));
 }
@@ -258,7 +258,7 @@ Card CardFactory::CreateContinuedDamage() {
   constexpr int kRounds = 4;
   Card card("Continued Damage",
             "Deal 3 damage to all enemies each round for 4 rounds.",
-            CardRarity::kRare, CardType::kAttack, 1, kDamage);
+            CardRarity::kCommon, CardType::kAttack, 1, kDamage);
   return MakeBuffCard(
       std::move(card), kRounds,
       std::make_unique<DamageEffect>(kDamage, TargetType::kAllEnemies));
@@ -284,7 +284,7 @@ Card CardFactory::CreateHalo() {
   constexpr int kRounds = 5;
   Card card("Halo",
             "Gain 1 AP, 5 HP and 5 shield each round for 5 rounds.",
-            CardRarity::kEpic, CardType::kSpecial, 2, kShield);
+            CardRarity::kEpic, CardType::kSpecial, 3, kShield);
   Card tick_card = card;
   tick_card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
   tick_card.AddEffect(
@@ -328,7 +328,7 @@ Card CardFactory::CreateFortress() {
 
 Card CardFactory::CreateExecution() {
   constexpr int kDamage = 34;
-  Card card("Execution", "Deal 34 damage to one enemy.", CardRarity::kVeryRare,
+  Card card("Execution", "Deal 34 damage to one enemy.", CardRarity::kEpic,
             CardType::kAttack, 3, kDamage);
   card.AddEffect(
       std::make_unique<DamageEffect>(kDamage, TargetType::kSingleEnemy));

@@ -74,7 +74,7 @@ TEST(BuffCardsTest, HealingSpellHealsTenHpForThreeRounds) {
 }
 
 TEST(BuffCardsTest, HealingPotionHealsThreeHpForFiveRounds) {
-  const auto pool = CardFactory::GetRewardPool(CardRarity::kRare);
+  const auto pool = CardFactory::GetRewardPool(CardRarity::kCommon);
   const Card* card = FindCard(pool, "Healing Potion");
   ASSERT_NE(card, nullptr);
   EXPECT_EQ(card->GetType(), CardType::kHeal);
@@ -162,7 +162,7 @@ TEST(BuffCardsTest, DefenseSpellGrantsTwelveShieldForThreeRounds) {
 }
 
 TEST(BuffCardsTest, ContinuedDamageHitsAllLivingEnemiesForFourRounds) {
-  const auto pool = CardFactory::GetRewardPool(CardRarity::kRare);
+  const auto pool = CardFactory::GetRewardPool(CardRarity::kCommon);
   const Card* card = FindCard(pool, "Continued Damage");
   ASSERT_NE(card, nullptr);
   EXPECT_EQ(card->GetType(), CardType::kAttack);
@@ -235,7 +235,7 @@ TEST(BuffCardsTest, HaloGrantsEnergyShieldAndHealingForFiveRounds) {
   EXPECT_EQ(card.GetName(), "Halo");
   EXPECT_EQ(card.GetRarity(), CardRarity::kEpic);
   EXPECT_EQ(card.GetType(), CardType::kSpecial);
-  EXPECT_EQ(card.GetCost(), 2);
+  EXPECT_EQ(card.GetCost(), 3);
   EXPECT_EQ(card.GetPrice(), 120);
   EXPECT_EQ(card.GetEffectTargetTypes(),
             (std::vector<TargetType>{TargetType::kSelf, TargetType::kSelf,
@@ -250,7 +250,7 @@ TEST(BuffCardsTest, HaloGrantsEnergyShieldAndHealingForFiveRounds) {
   combat.StartBattle();
 
   ASSERT_TRUE(combat.UseCard(0, -1));
-  EXPECT_EQ(combat.GetCurrentAp(), 1);
+  EXPECT_EQ(combat.GetCurrentAp(), 0);
   EXPECT_EQ(player.GetHp(), 85);
   EXPECT_EQ(player.GetShield(), 5);
   EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
