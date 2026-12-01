@@ -207,6 +207,7 @@ ftxui::Component App::MakeCurrentScreen() {
           state_machine_.Handle(GameEvent::kPickCard);
         }
       };
+      actions.on_take_recovery = [this] { game_->TakeLootRecovery(); };
       actions.on_skip = [this] {
         game_->FinishLoot();
         state_machine_.Handle(GameEvent::kFinishLoot);
@@ -215,7 +216,7 @@ ftxui::Component App::MakeCurrentScreen() {
         state_machine_.Handle(GameEvent::kOpenBackpack);
       };
       return MakeLootScreen(game_->GetLootGold(), game_->GetLootCards(),
-                            std::move(actions));
+                            game_->GetLootOffer(), std::move(actions));
     }
 
     case GameScreen::kExchangeCard: {

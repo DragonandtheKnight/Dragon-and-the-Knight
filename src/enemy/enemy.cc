@@ -40,6 +40,14 @@ int Enemy::GetHp() const { return hp_; }
 
 int Enemy::GetMaxHp() const { return max_hp_; }
 
+void Enemy::SetMaxHp(int max_hp) {
+  if (!is_alive_) {
+    return;
+  }
+  max_hp_ = max_hp < 1 ? 1 : max_hp;
+  hp_ = max_hp_;
+}
+
 void Enemy::Heal(int heal) {
   if (heal <= 0) return;
   int temp;

@@ -21,15 +21,19 @@ Card Named(const std::string& name) {
 class LootScreenTest : public testing::Test {
  protected:
   LootScreenTest() : cards_({Named("Axe"), Named("Bow"), Named("Club")}) {
+    offer_.picks_left = 1;
     LootScreenActions actions;
     actions.on_take_card = [this](int index) { taken_.push_back(index); };
+    actions.on_take_recovery = [this] { ++recoveries_; };
     actions.on_skip = [this] { ++skips_; };
     actions.on_open_backpack = [this] { ++backpacks_; };
-    screen_ = MakeLootScreen(25, cards_, std::move(actions));
+    screen_ = MakeLootScreen(25, cards_, offer_, std::move(actions));
   }
 
   std::vector<Card> cards_;
+  LootOffer offer_;
   std::vector<int> taken_;
+  int recoveries_ = 0;
   int skips_ = 0;
   int backpacks_ = 0;
   ftxui::Component screen_;
@@ -125,4 +129,44 @@ TEST_F(LootScreenTest, WithoutCardsTheButtonContinues) {
 TEST_F(LootScreenTest, BackpackByKey) {
   Press(screen_, ftxui::Event::Character('b'));
   EXPECT_EQ(backpacks_, 1);
+}
+
+TEST_F(LootScreenTest, NoRecoveryUnlessOffered) {
+  EXPECT_FALSE(Shows(screen_, "Max HP"));
+  EXPECT_FALSE(Shows(screen_, "Heal"));
+  Press(screen_, ftxui::Event::Character('r'));
+  EXPECT_EQ(recoveries_, 0);
+}
+
+TEST_F(LootScreenTest, MaxHpRecoveryByButtonAndKey) {
+  offer_.recovery = true;
+  offer_.recovery_raises_max_hp = true;
+  offer_.recovery_amount = 5;
+
+  EXPECT_TRUE(Shows(screen_, "Take one card or the recovery, or skip."));
+  ASSERT_TRUE(Click(screen_, "+5 Max HP"));
+  Press(screen_, ftxui::Event::Character('r'));
+  EXPECT_EQ(recoveries_, 2);
+  EXPECT_TRUE(taken_.empty());
+}
+
+TEST_F(LootScreenTest, HealRecoveryShowsTheAmount) {
+  offer_.recovery = true;
+  offer_.recovery_amount = 15;
+
+  EXPECT_TRUE(Shows(screen_, "Heal 15 HP"));
+}
+
+TEST_F(LootScreenTest, BossLootShowsFiveCardsAndThePicksLeft) {
+  cards_ = {Named("Axe"), Named("Bow"), Named("Club"), Named("Dart"),
+            Named("Edge")};
+  offer_.picks_left = 2;
+
+  EXPECT_TRUE(Shows(screen_, "Take up to 2 cards into your deck, or skip."));
+  for (const Card& card : cards_) {
+    EXPECT_TRUE(Shows(screen_, card.GetName())) << card.GetName();
+  }
+  ASSERT_TRUE(Click(screen_, "Edge"));
+  ASSERT_EQ(taken_.size(), 1u);
+  EXPECT_EQ(taken_[0], 4);
 }

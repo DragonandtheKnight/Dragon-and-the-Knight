@@ -223,6 +223,6 @@ TEST(CombatCardIntegrationTest, PreservesCompatibilityWithEnemySkillCards) {
   EXPECT_EQ(enemy.GetHp(), enemy_hp_before - 8);
 
   combat.EndRound();
-  // Level 1 goblin always deals 5 damage via DamagePlayerEffect.
-  EXPECT_EQ(player.GetHp(), 95);
+  // Level 1 goblin always deals 3 damage via DamagePlayerEffect.
+  EXPECT_EQ(player.GetHp(), 97);
 }

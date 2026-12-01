@@ -39,6 +39,18 @@ TEST(EnemyTest, StartsAtFullHealth) {
   EXPECT_EQ(enemy.GetHp(), 30);
 }
 
+TEST(EnemyTest, SetMaxHpRefillsToTheNewMax) {
+  StubEnemy enemy(EnemyType::kDragonBaby, 90, 3, 1, 7);
+  enemy.TakeDamage(40);
+
+  enemy.SetMaxHp(22);
+
+  EXPECT_EQ(enemy.GetMaxHp(), 22);
+  EXPECT_EQ(enemy.GetHp(), 22);
+  enemy.SetMaxHp(0);
+  EXPECT_EQ(enemy.GetMaxHp(), 1);
+}
+
 TEST(EnemyTest, StartsWithoutShield) {
   StubEnemy enemy(EnemyType::kSlime, 30, 1, 1, 7);
 

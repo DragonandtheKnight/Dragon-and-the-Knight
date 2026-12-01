@@ -247,7 +247,7 @@ TEST(CombatStartBattleTest, NextActCardDescribesTheIntent) {
   const Card* card = combat.GetNextActCard(0);
   ASSERT_NE(card, nullptr);
   EXPECT_EQ(card->GetName(), "Goblin hit");
-  EXPECT_EQ(card->GetDescription(), "Deals 5 damage to the player.");
+  EXPECT_EQ(card->GetDescription(), "Deals 3 damage to the player.");
   EXPECT_EQ(combat.GetNextActCard(1), nullptr);
 }
 

@@ -1,7 +1,7 @@
 #include "map/encounter_generator.h"
 
+#include <algorithm>
 #include <stdexcept>
-#include <utility>
 #include <vector>
 
 #include "enemy/enemy.h"
@@ -11,82 +11,137 @@
 #include "enemy/slime.h"
 #include "game/rng.h"
 
-static constexpr int kMaxEnemyLevel = 3;
+namespace {
 
-EncounterGenerator::EncounterGenerator(int max_total) {
-  if (max_total < 0) {
-    throw std::invalid_argument("The largest total difficulty is negative");
+// Floor 1 only has level 1 minions, so two or three of them add up to 2 or 3.
+constexpr int kFloorOneBudget = 2;
+// Columns before this one halve the chance of three enemies.
+constexpr int kCrowdedFromColumn = 2;
+
+}  // namespace
+
+EncounterGenerator::EncounterGenerator(EncounterSettings settings)
+    : settings_(settings) {
+  if (settings.one_weight < 0 || settings.two_weight < 0 ||
+      settings.three_weight < 0 ||
+      settings.two_weight + settings.three_weight == 0) {
+    throw std::invalid_argument("The enemy count weights are invalid");
   }
-
   // The type and the difficulty are read from the enemy classes so they are
   // written in one place only.
-  const auto add = [this](const Enemy& enemy) {
+  const auto add = [this](const Enemy& enemy, bool heavy) {
     options_.push_back(
-        {{enemy.GetName(), enemy.GetLevel()}, enemy.GetDifficulty()});
+        {{enemy.GetName(), enemy.GetLevel()}, enemy.GetDifficulty(), heavy});
   };
-  for (int level = 1; level <= kMaxEnemyLevel; ++level) {
-    add(Goblin(level, 0));
-    add(Slime(level, 0));
-    add(Shaman(level, 0));
-    add(Giant(level, 0));
+  for (int level = 1; level <= kMaxLevel; ++level) {
+    add(Slime(level, 0), false);
+    add(Goblin(level, 0), false);
+    add(Shaman(level, 0), true);
+    add(Giant(level, 0), true);
   }
+}
 
-  reachable_.assign(kMaxEnemies + 1, std::vector<bool>(max_total + 1, false));
-  reachable_[0][0] = true;
-  for (int count = 1; count <= kMaxEnemies; ++count) {
-    for (int total = 0; total <= max_total; ++total) {
-      for (const auto& option : options_) {
-        if (option.difficulty > 0 &&
-            CanReach(count - 1, total - option.difficulty)) {
-          reachable_[count][total] = true;
-          break;
-        }
-      }
+std::vector<EncounterGenerator::Option> EncounterGenerator::OptionsFor(
+    int floor) const {
+  std::vector<Option> options;
+  for (const Option& option : options_) {
+    if (option.spec.level <= floor && (floor > 1 || !option.heavy)) {
+      options.push_back(option);
     }
   }
+  return options;
 }
 
-bool EncounterGenerator::CanReach(int count, int total) const {
-  return total >= 0 && reachable_[count][total];
-}
-
-// Picks how many enemies and what total to aim for, then one enemy at a time,
-// keeping only choices the rest can still complete. It never has to retry.
-std::vector<EnemySpec> EncounterGenerator::Generate(int min_total,
-                                                    int max_total,
+std::vector<EnemySpec> EncounterGenerator::Generate(int floor, int column,
                                                     Rng& rng) const {
-  if (max_total >= static_cast<int>(reachable_[0].size())) {
-    throw std::invalid_argument("The total difficulty is out of range");
+  if (floor < 1 || floor > kMaxLevel) {
+    throw std::invalid_argument("The floor is out of range");
+  }
+  if (column < 0) {
+    throw std::invalid_argument("The column is out of range");
   }
 
-  std::vector<std::pair<int, int>> plans;
-  for (int count = kMinEnemies; count <= kMaxEnemies; ++count) {
-    for (int total = min_total; total <= max_total; ++total) {
-      if (CanReach(count, total)) {
-        plans.emplace_back(count, total);
+  int one = floor == 1 ? 0 : settings_.one_weight;
+  int two = settings_.two_weight;
+  int three = settings_.three_weight;
+  if (column < kCrowdedFromColumn) {
+    two += three - three / 2;
+    three /= 2;
+  }
+  const int roll = rng.UniformInt(1, one + two + three);
+  const int count = roll <= one ? 1 : roll <= one + two ? 2 : 3;
+
+  const std::vector<Option> options = OptionsFor(floor);
+  if (count == 1) {
+    std::vector<const Option*> leaders;
+    for (const Option& option : options) {
+      if (option.heavy && option.spec.level == floor) {
+        leaders.push_back(&option);
       }
     }
+    return {leaders[rng.PickIndex(static_cast<int>(leaders.size()))]->spec};
   }
-  if (plans.empty()) {
-    throw std::runtime_error("No encounter fits the difficulty budget");
+
+  // Every group of count enemies with at most one heavy, heavy first.
+  std::vector<std::vector<const Option*>> groups;
+  std::vector<const Option*> group;
+  const auto fill = [&](const auto& self) -> void {
+    if (static_cast<int>(group.size()) == count) {
+      groups.push_back(group);
+      return;
+    }
+    for (const Option& option : options) {
+      if (!option.heavy) {
+        group.push_back(&option);
+        self(self);
+        group.pop_back();
+      }
+    }
+  };
+  fill(fill);
+  for (const Option& heavy : options) {
+    if (heavy.heavy) {
+      group = {&heavy};
+      fill(fill);
+    }
   }
-  const auto [count, total] =
-      plans[rng.PickIndex(static_cast<int>(plans.size()))];
+  group.clear();
+
+  const auto total = [](const std::vector<const Option*>& members) {
+    int sum = 0;
+    for (const Option* member : members) {
+      sum += member->difficulty;
+    }
+    return sum;
+  };
+  int lowest = total(groups.front());
+  int highest = lowest;
+  for (const auto& members : groups) {
+    lowest = std::min(lowest, total(members));
+    highest = std::max(highest, total(members));
+  }
+  int budget = floor == 1 ? kFloorOneBudget
+                          : 2 * floor + column / 2 + settings_.budget_offset;
+  budget = std::clamp(budget, lowest, highest);
+
+  // The total may be budget or one more. Half the time a heavy leads, when
+  // both kinds of group fit.
+  std::vector<const std::vector<const Option*>*> with_heavy;
+  std::vector<const std::vector<const Option*>*> without_heavy;
+  for (const auto& members : groups) {
+    const int sum = total(members);
+    if (sum == budget || sum == budget + 1) {
+      (members.front()->heavy ? with_heavy : without_heavy).push_back(&members);
+    }
+  }
+  const bool lead =
+      !with_heavy.empty() && (without_heavy.empty() || rng.UniformInt(0, 1));
+  const auto& pool = lead ? with_heavy : without_heavy;
+  const auto& chosen = *pool[rng.PickIndex(static_cast<int>(pool.size()))];
 
   std::vector<EnemySpec> encounter;
-  int remaining = total;
-  for (int left = count; left > 0; --left) {
-    std::vector<const Option*> fitting;
-    for (const auto& option : options_) {
-      if (option.difficulty > 0 &&
-          CanReach(left - 1, remaining - option.difficulty)) {
-        fitting.push_back(&option);
-      }
-    }
-    const Option& chosen =
-        *fitting[rng.PickIndex(static_cast<int>(fitting.size()))];
-    encounter.push_back(chosen.spec);
-    remaining -= chosen.difficulty;
+  for (const Option* member : chosen) {
+    encounter.push_back(member->spec);
   }
   return encounter;
 }

@@ -160,12 +160,15 @@ endif()
 add_library(dragon_knight_run STATIC)
 target_sources(dragon_knight_run
     PRIVATE
+        src/game/card_sampling.cc
         src/game/game.cc
     PUBLIC
     FILE_SET HEADERS
     BASE_DIRS src
     FILES
+        src/game/card_sampling.h
         src/game/game.h
+        src/game/loot_offer.h
 )
 target_link_libraries(dragon_knight_run
     PUBLIC
@@ -430,6 +433,7 @@ gtest_discover_tests(
 
 # Run tests
 add_executable(game_run_tests
+    test/game/card_sampling_test.cc
     test/game/game_test.cc
 )
 target_link_libraries(game_run_tests PRIVATE

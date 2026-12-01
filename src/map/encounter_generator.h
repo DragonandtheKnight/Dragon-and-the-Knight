@@ -12,34 +12,41 @@ struct EnemySpec {
   int level;
 };
 
-// Chooses the enemies of ordinary combat levels so that their difficulties add
-// up to a wanted range. It is the only part of the map that knows the enemy
-// classes.
+// How a difficulty shapes ordinary encounters.
+struct EncounterSettings {
+  // Added to the difficulty budget of every encounter.
+  int budget_offset = 0;
+  // Relative chances of one, two and three enemies.
+  int one_weight = 10;
+  int two_weight = 50;
+  int three_weight = 40;
+};
+
+// Chooses the enemies of ordinary combat levels. Slimes and Goblins are
+// minions; Shamans and Giants are heavies, at most one per encounter. An enemy
+// of level L appears from floor L on. A lone enemy is a heavy of the floor's
+// level. Two or three enemies add up to the column's difficulty budget.
 class EncounterGenerator {
  public:
-  static constexpr int kMinEnemies = 2;
-  static constexpr int kMaxEnemies = 4;
+  static constexpr int kMaxEnemies = 3;
+  static constexpr int kMaxLevel = 3;
 
-  // Prepares for encounters whose total difficulty is at most max_total.
-  explicit EncounterGenerator(int max_total);
+  explicit EncounterGenerator(EncounterSettings settings = {});
 
-  // From kMinEnemies to kMaxEnemies enemies, in battle order, whose
-  // difficulties add up to a value from min_total to max_total. Throws
-  // std::invalid_argument if max_total is above what the generator was
-  // prepared for, and std::runtime_error if no group fits the range.
-  std::vector<EnemySpec> Generate(int min_total, int max_total, Rng& rng) const;
+  // The enemies of an ordinary combat level at column (from 0) of floor (from
+  // 1 to kMaxLevel), in battle order. Throws std::invalid_argument for a floor
+  // or column out of range.
+  std::vector<EnemySpec> Generate(int floor, int column, Rng& rng) const;
 
  private:
-  // An enemy an ordinary combat level may hold, with the difficulty it adds.
   struct Option {
     EnemySpec spec;
     int difficulty;
+    bool heavy;
   };
 
-  // True if count enemies can add up to exactly total difficulty.
-  bool CanReach(int count, int total) const;
+  std::vector<Option> OptionsFor(int floor) const;
 
+  EncounterSettings settings_;
   std::vector<Option> options_;
-  // reachable_[count][total] holds the answers of CanReach.
-  std::vector<std::vector<bool>> reachable_;
 };
