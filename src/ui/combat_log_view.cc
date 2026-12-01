@@ -137,19 +137,14 @@ class CombatLogPanel : public ftxui::Node {
     }
 
     const int height = box.y_max - box.y_min + 1;
-    const bool separate_title = height > 2;
-    page_->visible =
-        std::clamp(height - static_cast<int>(separate_title), 1, kPageSize);
+    const bool framed = height >= 3;
+    page_->visible = std::clamp(height - (framed ? 2 : 0), 1, kPageSize);
     const auto& entries = log_.GetEntries();
     const std::size_t start = page_->Start(entries.size());
     const std::size_t stop = std::min(start + page_->visible, entries.size());
 
     auto title = ftxui::text("Combat Log") | ftxui::bold;
     ftxui::Elements rows;
-    if (separate_title) {
-      rows.push_back(ftxui::hbox(
-          {title, ftxui::text("  "), RenderKeyHints({{"End", "latest"}})}));
-    }
     if (entries.empty()) {
       rows.push_back(ftxui::text("No combat events yet.") | ftxui::dim);
     }
@@ -161,11 +156,19 @@ class CombatLogPanel : public ftxui::Node {
       rows.push_back(std::move(row));
     }
 
-    if (!separate_title) {
-      rows.front() =
-          ftxui::hbox({title, ftxui::text("  "), std::move(rows.front())});
+    ftxui::Element content;
+    if (framed) {
+      auto header = ftxui::hbox({ftxui::text(" "), std::move(title),
+                                 ftxui::text("  "),
+                                 RenderKeyHints({{"End", "latest"}}),
+                                 ftxui::text(" ")});
+      content = ftxui::window(std::move(header), ftxui::vbox(std::move(rows)),
+                              ftxui::ROUNDED);
+    } else {
+      rows.front() = ftxui::hbox(
+          {std::move(title), ftxui::text("  "), std::move(rows.front())});
+      content = ftxui::vbox(std::move(rows));
     }
-    auto content = ftxui::vbox(std::move(rows));
     content->ComputeRequirement();
     content->SetBox(box);
     children_.push_back(std::move(content));
@@ -242,8 +245,7 @@ ftxui::Component WithPostBattleLog(
   const auto screen = ftxui::Renderer(layout, [=] {
     if (*showing_log) {
       auto hints = RenderKeyHints({{"PgUp/PgDn", "history"}, {"Esc", "back"}});
-      return ftxui::vbox({log_view->Render(), std::move(hints)}) |
-             ftxui::border;
+      return ftxui::vbox({log_view->Render(), std::move(hints)});
     }
     auto controls = ftxui::hbox(
         {button->Render(), ftxui::text("  "), RenderKeyHints({{"l", "log"}})});
