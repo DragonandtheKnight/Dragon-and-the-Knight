@@ -51,7 +51,7 @@ TEST(RenderStatusBarTest, ShowsThePlayerAndWhereTheyAre) {
 
   EXPECT_TRUE(FindText(screen, "Knight").has_value());
   EXPECT_TRUE(FindText(screen, "HP 35/40").has_value());
-  EXPECT_TRUE(FindText(screen, "Block 3").has_value());
+  EXPECT_TRUE(FindText(screen, "Shield 3").has_value());
   EXPECT_TRUE(FindText(screen, "Gold 17").has_value());
   EXPECT_TRUE(FindText(screen, "Shop").has_value());
   EXPECT_TRUE(FindText(screen, "Floor 2").has_value());

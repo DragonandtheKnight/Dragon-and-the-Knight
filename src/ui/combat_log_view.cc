@@ -79,9 +79,9 @@ std::string FormatEntry(const CombatLogEntry& entry,
     case CombatLogEventType::kHeal:
       return change_line("+" + std::to_string(entry.amount) + " HP");
     case CombatLogEventType::kShieldGained:
-      return change_line("+" + std::to_string(entry.amount) + " Block");
+      return change_line("+" + std::to_string(entry.amount) + " Shield");
     case CombatLogEventType::kShieldLost:
-      return change_line("-" + std::to_string(entry.amount) + " Block");
+      return change_line("-" + std::to_string(entry.amount) + " Shield");
     case CombatLogEventType::kEnemyDefeated:
       return change_line("defeated");
     case CombatLogEventType::kBuffAdded:

@@ -130,7 +130,7 @@ ftxui::Element RenderStatusBar(const Player& player,
       ftxui::text("  HP " + std::to_string(player.GetHp()) + "/" +
                   std::to_string(player.GetMaxHp())) |
           ftxui::color(ftxui::Color::Green),
-      ftxui::text("  Block " + std::to_string(player.GetShield())) |
+      ftxui::text("  Shield " + std::to_string(player.GetShield())) |
           ftxui::color(ftxui::Color::Blue),
       ftxui::text("  Gold " + std::to_string(player.GetGold())) |
           ftxui::color(ftxui::Color::Yellow),
