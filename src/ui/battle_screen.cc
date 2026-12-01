@@ -8,6 +8,7 @@
 
 #include "card/card.h"
 #include "card/card_type.h"
+#include "card/deck.h"
 #include "combat/buff.h"
 #include "combat/combat.h"
 #include "enemy/enemy.h"
@@ -192,7 +193,8 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
         [hand, &combat, state, index](bool focused) {
           const Card& card = (*hand)[index];
           ftxui::Element box = RenderCard(
-              card, index + 1, focused || state->targeting_card == index);
+              card, index + 1, focused || state->targeting_card == index,
+              CardLayout::kBattle);
           return card.GetCost() <= combat.GetCurrentAp() ? box
                                                          : box | ftxui::dim;
         },
@@ -292,6 +294,12 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
                         ftxui::dim,
                 }),
             }) | ftxui::vcenter,
+            ftxui::filler(),
+            ftxui::text(
+                "Draw " + std::to_string(player.GetDeck().GetDrawPileSize()) +
+                "  Discard " +
+                std::to_string(player.GetDeck().GetDiscardPileSize())) |
+                ftxui::vcenter,
             ftxui::filler(),
             button_row->Render() | ftxui::vcenter,
         }),

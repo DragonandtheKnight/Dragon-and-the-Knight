@@ -46,7 +46,8 @@ ftxui::Component MakeShopScreen(const Player& player, const Shop& shop,
           const int price = shop.GetPrices()[index];
           const bool affordable = player.GetGold() >= price;
           ftxui::Element offer = ftxui::vbox({
-              RenderCard(shop.GetCards()[index], index + 1, focused),
+              RenderCard(shop.GetCards()[index], index + 1, focused,
+                         CardLayout::kOffers),
               ftxui::text(std::to_string(price) + " gold") | ftxui::hcenter |
                   ftxui::color(affordable ? ftxui::Color::Yellow
                                           : ftxui::Color::GrayDark),

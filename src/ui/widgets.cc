@@ -13,12 +13,15 @@
 #include "ftxui/component/component_options.hpp"
 #include "ftxui/dom/elements.hpp"
 #include "ftxui/screen/color.hpp"
+#include "ftxui/screen/string.hpp"
 #include "player/player.h"
 
 namespace {
 
 constexpr int kCardWidth = 15;
-constexpr int kCardHeight = 7;
+constexpr int kOfferWidth = 19;
+constexpr int kCardHeight = 9;
+constexpr int kBattleCardHeight = 7;
 
 ftxui::Color ColorOf(CardType type) {
   switch (type) {
@@ -65,7 +68,10 @@ ftxui::Element ColoredWindow(ftxui::Element title, ftxui::Element content,
   };
   return ftxui::dbox({
       ftxui::emptyElement() | ftxui::borderStyled(style, border_color),
-      ftxui::hbox({gap(ftxui::WIDTH), std::move(title)}),
+      // Without a separate row the title inherits the overlay's full height,
+      // so a foreground color can be applied below the title glyphs.
+      ftxui::vbox({ftxui::hbox({gap(ftxui::WIDTH), std::move(title)}),
+                   ftxui::filler()}),
       ftxui::vbox({
           gap(ftxui::HEIGHT),
           ftxui::hbox({gap(ftxui::WIDTH), std::move(content) | ftxui::flex,
@@ -96,7 +102,12 @@ ftxui::Element RenderStatusBar(const Player& player,
   });
 }
 
-ftxui::Element RenderCard(const Card& card, int number, bool selected) {
+ftxui::Element RenderCard(const Card& card, int number, bool selected,
+                         CardLayout layout) {
+  // Keep five cards side by side in battle. Offer screens have up to four.
+  const int width = layout == CardLayout::kOffers ? kOfferWidth : kCardWidth;
+  const int height =
+      layout == CardLayout::kBattle ? kBattleCardHeight : kCardHeight;
   // The cost sits in the border so the name gets the whole first line. A free
   // card shows one hollow dot, so every card shows its cost.
   const int cost = card.GetCost();
@@ -106,18 +117,23 @@ ftxui::Element RenderCard(const Card& card, int number, bool selected) {
       ftxui::text(" "),
   });
   const RarityStyle rarity = StyleOf(card.GetRarity());
+  const std::string name = card.GetName();
+  ftxui::Element title_text = ftxui::string_width(name) <= width - 2
+                                 ? ftxui::text(name)
+                                 : ftxui::paragraph(name);
   ftxui::Element body = ftxui::vbox({
-      ftxui::text(card.GetName()) | ftxui::bold |
+      std::move(title_text) | ftxui::bold |
           ftxui::color(ColorOf(card.GetType())),
-      ftxui::paragraph(card.GetDescription()),
-      ftxui::filler(),
+      // Only the description is flexible. The frame keeps any overflow
+      // out of the fixed rarity row.
+      ftxui::paragraph(card.GetDescription()) | ftxui::yframe | ftxui::yflex,
       ftxui::text(rarity.name) | ftxui::color(rarity.color),
   });
   return ColoredWindow(std::move(title), std::move(body),
                        selected ? ftxui::DOUBLE : ftxui::ROUNDED,
                        selected ? ftxui::Color::Yellow : rarity.color) |
-         ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kCardWidth) |
-         ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, kCardHeight);
+         ftxui::size(ftxui::WIDTH, ftxui::EQUAL, width) |
+         ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, height);
 }
 
 ftxui::Element RenderApDots(int filled, int total) {
