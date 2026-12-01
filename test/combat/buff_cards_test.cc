@@ -201,7 +201,7 @@ TEST(BuffCardsTest, ContinuedDamageHitsAllLivingEnemiesForFourRounds) {
   EXPECT_EQ(second.GetHp(), second_hp - 12);
 }
 
-TEST(BuffCardsTest, EnergyPotionRaisesTheNextRoundEnergy) {
+TEST(BuffCardsTest, EnergyPotionRaisesEnergyForFourRounds) {
   const auto pool = CardFactory::GetRewardPool(CardRarity::kRare);
   const Card* card = FindCard(pool, "Energy Potion");
   ASSERT_NE(card, nullptr);
@@ -217,13 +217,13 @@ TEST(BuffCardsTest, EnergyPotionRaisesTheNextRoundEnergy) {
 
   ASSERT_TRUE(combat.UseCard(0, -1));
   EXPECT_EQ(combat.GetCurrentAp(), 1);
-  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Energy Potion"), 4);
-  EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn);
+  EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
+  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Energy Potion"), 3);
 
-  for (int round = 1; round <= 4; ++round) {
+  for (int round = 1; round <= 3; ++round) {
     combat.EndRound();
     EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
-    EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Energy Potion"), 4 - round);
+    EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Energy Potion"), 3 - round);
   }
 
   combat.EndRound();
@@ -238,7 +238,8 @@ TEST(BuffCardsTest, HaloGrantsEnergyAndShieldForFiveRounds) {
   EXPECT_EQ(card.GetCost(), 2);
   EXPECT_EQ(card.GetPrice(), 120);
   EXPECT_EQ(card.GetEffectTargetTypes(),
-            (std::vector<TargetType>{TargetType::kSelf}));
+            (std::vector<TargetType>{TargetType::kSelf, TargetType::kSelf,
+                                     TargetType::kSelf}));
 
   Player player("Knight", 100, kSeed);
   Goblin enemy(1, kSeed);
@@ -249,14 +250,15 @@ TEST(BuffCardsTest, HaloGrantsEnergyAndShieldForFiveRounds) {
 
   ASSERT_TRUE(combat.UseCard(0, -1));
   EXPECT_EQ(combat.GetCurrentAp(), 1);
-  EXPECT_EQ(player.GetShield(), 0);
-  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Halo"), 5);
+  EXPECT_EQ(player.GetShield(), 3);
+  EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
+  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Halo"), 4);
 
-  for (int round = 1; round <= 5; ++round) {
+  for (int round = 1; round <= 4; ++round) {
     combat.EndRound();
     EXPECT_EQ(player.GetShield(), 3);
     EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
-    EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Halo"), 5 - round);
+    EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Halo"), 4 - round);
   }
 
   combat.EndRound();

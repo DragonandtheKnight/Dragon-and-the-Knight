@@ -50,8 +50,9 @@ class AddBuffEffect : public CardEffect {
   int rounds_;
 };
 
-// The battle hands the pending energy over at the start of the next round, so
-// a buff that ticks at the end of a round raises the hand that follows.
+// A tick runs after the round has handed its energy over, so on its own it only
+// reaches the hand after the next one. AP cards therefore resolve their first
+// round themselves and register one tick less.
 class AddEnergyEffect : public CardEffect {
  public:
   explicit AddEnergyEffect(int amount)
@@ -267,8 +268,12 @@ Card CardFactory::CreateEnergyPotion() {
   constexpr int kRounds = 4;
   Card card("Energy Potion", "Gain 1 AP each round for 4 rounds.",
             CardRarity::kRare, CardType::kSpecial, 2, kEnergy);
-  return MakeBuffCard(std::move(card), kRounds,
-                      std::make_unique<AddEnergyEffect>(kEnergy));
+  Card tick_card = card;
+  tick_card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
+  card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
+  card.AddEffect(std::make_unique<AddBuffEffect>(
+      std::move(tick_card), kRounds - 1, TargetType::kSelf));
+  return card;
 }
 
 Card CardFactory::CreateHalo() {
@@ -281,8 +286,10 @@ Card CardFactory::CreateHalo() {
   tick_card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
   tick_card.AddEffect(
       std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
-  card.AddEffect(std::make_unique<AddBuffEffect>(std::move(tick_card), kRounds,
-                                                 TargetType::kSelf));
+  card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
+  card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
+  card.AddEffect(std::make_unique<AddBuffEffect>(
+      std::move(tick_card), kRounds - 1, TargetType::kSelf));
   return card;
 }
 
