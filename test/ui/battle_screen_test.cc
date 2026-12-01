@@ -230,6 +230,20 @@ TEST_F(BattleScreenTest, SpendingApEmptiesCircles) {
   EXPECT_TRUE(FindText(screen, "2/10").has_value());
 }
 
+TEST_F(BattleScreenTest, PileCountsUpdateAfterPlayingAndReshuffling) {
+  EXPECT_TRUE(Shows(screen_, "Draw 3  Discard 0"));
+
+  const int strike = HandIndexOf("Strike");
+  ASSERT_GE(strike, 0);
+  ASSERT_TRUE(combat_.UseCard(strike, 0));
+  EXPECT_TRUE(Shows(screen_, "Draw 3  Discard 1"));
+
+  // Ending the turn discards the remaining hand, then recycles the discard
+  // pile when the three cards left in the draw pile run out.
+  combat_.EndRound();
+  EXPECT_TRUE(Shows(screen_, "Draw 3  Discard 0"));
+}
+
 TEST_F(BattleScreenTest, EmptyHandTellsThePlayerToEndTheTurn) {
   player_.GetDeck().DiscardHand();
   EXPECT_TRUE(Shows(screen_, "No cards left"));
@@ -292,6 +306,7 @@ TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
     ftxui::Component screen = MakeBattleScreen(player, combat, 3, {});
 
     EXPECT_TRUE(Shows(screen, "dmg"));
+    EXPECT_TRUE(Shows(screen, "Draw 3  Discard 0"));
     EXPECT_TRUE(Shows(screen, "e end turn"));
     EXPECT_TRUE(Shows(screen, "Common"));
     return;

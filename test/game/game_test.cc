@@ -29,6 +29,32 @@ int FirstLivingEnemy(const Combat& combat) {
   return -1;
 }
 
+void WinCurrentBattle(Game& game) {
+  ASSERT_NE(game.GetCombat(), nullptr);
+  const Combat& combat = *game.GetCombat();
+  const int target = FirstLivingEnemy(combat);
+  ASSERT_GE(target, 0);
+
+  const auto& hand = game.GetPlayer().GetDeck().GetHand();
+  int strike = 0;
+  while (strike < static_cast<int>(hand.size()) &&
+         hand[strike].GetType() != CardType::kAttack) {
+    ++strike;
+  }
+  ASSERT_LT(strike, static_cast<int>(hand.size()));
+  // Put the fight one Strike from victory, then use the actual player card.
+  for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
+    Enemy* enemy = combat.GetEnemy(slot);
+    if (enemy->IsAlive()) {
+      enemy->ClearShield();
+      enemy->TakeDamage(enemy->GetHp() - (slot == target ? 1 : 0));
+    }
+  }
+  EXPECT_TRUE(game.GetLootCards().empty());
+  ASSERT_TRUE(game.PlayCard(strike, target));
+  ASSERT_EQ(game.GetBattleResult(), BattleResult::kWon);
+}
+
 }  // namespace
 
 TEST(GameTest, NewRunStartsAtTheStartOfFloorOne) {
@@ -104,28 +130,7 @@ TEST(GameTest, FirstColumnLevelStartsABattle) {
 TEST(GameTest, WinningOffersThreeDistinctCardsAndAllowsAnExchange) {
   Game game(Difficulty::kSimple, kSeed);
   ASSERT_TRUE(game.EnterLevel(game.GetMap().GetAvailablePaths().front()));
-  const Combat& combat = *game.GetCombat();
-  const int target = FirstLivingEnemy(combat);
-  ASSERT_GE(target, 0);
-
-  const auto& hand = game.GetPlayer().GetDeck().GetHand();
-  int strike = 0;
-  while (strike < static_cast<int>(hand.size()) &&
-         hand[strike].GetType() != CardType::kAttack) {
-    ++strike;
-  }
-  ASSERT_LT(strike, static_cast<int>(hand.size()));
-  // Put the fight one Strike from victory, then use the actual player card.
-  for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
-    Enemy* enemy = combat.GetEnemy(slot);
-    if (enemy->IsAlive()) {
-      enemy->ClearShield();
-      enemy->TakeDamage(enemy->GetHp() - (slot == target ? 1 : 0));
-    }
-  }
-  EXPECT_TRUE(game.GetLootCards().empty());
-  ASSERT_TRUE(game.PlayCard(strike, target));
-  ASSERT_EQ(game.GetBattleResult(), BattleResult::kWon);
+  ASSERT_NO_FATAL_FAILURE(WinCurrentBattle(game));
 
   const auto& rewards = game.GetLootCards();
   ASSERT_EQ(rewards.size(), 3u);
@@ -142,6 +147,49 @@ TEST(GameTest, WinningOffersThreeDistinctCardsAndAllowsAnExchange) {
   ASSERT_EQ(deck.size(), 8u);
   EXPECT_EQ(deck.back().GetName(), picked);
   EXPECT_TRUE(game.GetLootCards().empty());
+}
+
+TEST(GameTest, FinishingBossLootRestoresFullHealthOnEveryFloor) {
+  Game game(Difficulty::kSimple, kSeed);
+  const Player& player = game.GetPlayer();
+
+  for (int floor = 1; floor <= Game::kFloors; ++floor) {
+    SCOPED_TRACE(floor);
+    EXPECT_EQ(game.GetFloor(), floor);
+
+    // The highest available node is on the next column, or the boss.
+    for (int column = 0; column < FloorMap::kColumns; ++column) {
+      const auto paths = game.GetMap().GetAvailablePaths();
+      ASSERT_FALSE(paths.empty());
+      ASSERT_TRUE(game.EnterLevel(paths.back()));
+      if (game.GetCombat() != nullptr) {
+        ASSERT_NO_FATAL_FAILURE(WinCurrentBattle(game));
+        game.FinishLoot();
+      }
+    }
+
+    ASSERT_TRUE(game.EnterLevel(FloorMap::kBossId));
+    ASSERT_TRUE(game.IsBossBattle());
+    // A dragon may fly first, in which case it attacks on the next turn.
+    for (int i = 0; i < 2 && player.GetHp() == player.GetMaxHp(); ++i) {
+      ASSERT_TRUE(game.EndTurn());
+    }
+    const int wounded_hp = player.GetHp();
+    ASSERT_GT(wounded_hp, 0);
+    ASSERT_LT(wounded_hp, player.GetMaxHp());
+    game.FinishLoot();
+    EXPECT_EQ(player.GetHp(), wounded_hp);
+
+    ASSERT_NO_FATAL_FAILURE(WinCurrentBattle(game));
+    EXPECT_EQ(player.GetHp(), wounded_hp);
+    game.FinishLoot();
+    EXPECT_EQ(player.GetHp(), player.GetMaxHp());
+
+    if (!game.IsFinalFloor()) {
+      ASSERT_TRUE(game.NextFloor());
+      EXPECT_EQ(player.GetHp(), player.GetMaxHp());
+    }
+  }
 }
 
 TEST(GameTest, CannotLeaveAnUnfinishedBattle) {

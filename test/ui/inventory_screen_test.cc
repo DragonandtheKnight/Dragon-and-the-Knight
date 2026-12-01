@@ -31,6 +31,8 @@ TEST_F(InventoryScreenTest, ShowsTheStatsAndTheWholeDeck) {
   EXPECT_TRUE(Shows(screen_, "Backpack"));
   EXPECT_TRUE(Shows(screen_, "HP 50/50"));
   EXPECT_TRUE(Shows(screen_, "Gold 12"));
+  EXPECT_TRUE(Shows(screen_, "Max AP 10"));
+  EXPECT_FALSE(Shows(screen_, "Max energy"));
   EXPECT_TRUE(Shows(screen_, "Deck (8 cards"));
   EXPECT_TRUE(Shows(screen_, "Strike"));
   EXPECT_TRUE(Shows(screen_, "First Aid"));

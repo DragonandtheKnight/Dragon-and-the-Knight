@@ -231,6 +231,9 @@ void Game::FinishLoot() {
   loot_cards_.clear();
   loot_granted_ = false;
   player_.ResetShield();
+  if (boss_battle_) {
+    player_.Heal(player_.GetMaxHp());
+  }
 }
 
 const Shop* Game::GetShop() const {

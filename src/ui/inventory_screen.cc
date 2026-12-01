@@ -44,7 +44,7 @@ ftxui::Component MakeInventoryScreen(const Player& player,
         RenderStatusBar(player, "Backpack", ""),
         ftxui::separator(),
         ftxui::text("Max HP " + std::to_string(player.GetMaxHp()) +
-                    "   Max energy " + std::to_string(player.GetMaxEnergy()) +
+                    "   Max AP " + std::to_string(player.GetMaxEnergy()) +
                     "   Gold gained this run " +
                     std::to_string(player.GetTotalGoldGained())),
         ftxui::text("Deck (" + std::to_string(cards.size()) +

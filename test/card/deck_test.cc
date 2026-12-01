@@ -146,6 +146,35 @@ TEST_F(DeckTest, StartBattleResetsPreviousDrawHandAndDiscardPiles) {
             SortedCardMetadata(initial_cards_));
 }
 
+TEST_F(DeckTest, CountsTrackDrawsDiscardsAndReshuffling) {
+  const Deck& deck = deck_;
+  EXPECT_EQ(deck.GetDrawPileSize(), 0u);
+  EXPECT_EQ(deck.GetDiscardPileSize(), 0u);
+
+  deck_.StartBattle();
+  EXPECT_EQ(deck.GetDrawPileSize(), 4u);
+  EXPECT_EQ(deck.GetDiscardPileSize(), 0u);
+
+  deck_.Draw(2);
+  ASSERT_TRUE(deck_.DiscardPlayedCard(0));
+  EXPECT_EQ(deck.GetDrawPileSize(), 2u);
+  EXPECT_EQ(deck.GetDiscardPileSize(), 1u);
+  deck_.DiscardHand();
+  EXPECT_EQ(deck.GetDiscardPileSize(), 2u);
+
+  deck_.Draw(2);
+  EXPECT_EQ(deck.GetDrawPileSize(), 0u);
+  EXPECT_EQ(deck.GetDiscardPileSize(), 2u);
+  deck_.Draw(1);
+  EXPECT_EQ(deck.GetDrawPileSize(), 1u);
+  EXPECT_EQ(deck.GetDiscardPileSize(), 0u);
+
+  ASSERT_TRUE(deck_.DiscardPlayedCard(0));
+  deck_.StartBattle();
+  EXPECT_EQ(deck.GetDrawPileSize(), 4u);
+  EXPECT_EQ(deck.GetDiscardPileSize(), 0u);
+}
+
 TEST_F(DeckTest, DrawAppendsRequestedNumberWithoutReplacingExistingHand) {
   deck_.StartBattle();
   deck_.Draw(1);
