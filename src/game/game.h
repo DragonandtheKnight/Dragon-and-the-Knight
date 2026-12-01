@@ -57,7 +57,8 @@ class Game {
   const std::vector<Card>& GetLootCards() const;
   // Puts loot card index up for exchange.
   bool PickLootCard(int index);
-  // Ends the battle and drops any loot card not taken.
+  // Ends the battle and drops any unclaimed loot. Fully heals the player
+  // when settling a floor boss's victory loot.
   void FinishLoot();
 
   // Shop. GetShop is null unless the current level is a shop.
