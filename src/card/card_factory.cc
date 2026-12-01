@@ -102,6 +102,7 @@ constexpr CatalogEntry kCatalog[] = {
     {CardFactory::CreateContinuedDamage, kRewardAndShop},
     {CardFactory::CreateEnergyPotion, kRewardAndShop},
     {CardFactory::CreateHalo, kRewardAndShop},
+    {CardFactory::CreateGoldenApple, kRewardAndShop},
     {CardFactory::CreateFortress, kRewardAndShop},
     {CardFactory::CreateExecution, kRewardAndShop},
     {CardFactory::CreateDragonsFury, kRewardAndShop},
@@ -179,8 +180,8 @@ Card CardFactory::CreateRecovery() {
 }
 
 Card CardFactory::CreateGuard() {
-  constexpr int kShield = 24;
-  Card card("Guard", "Gain 24 shield.", CardRarity::kCommon, CardType::kDefense,
+  constexpr int kShield = 28;
+  Card card("Guard", "Gain 28 shield.", CardRarity::kCommon, CardType::kDefense,
             2, kShield);
   card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
   return card;
@@ -278,24 +279,48 @@ Card CardFactory::CreateEnergyPotion() {
 
 Card CardFactory::CreateHalo() {
   constexpr int kEnergy = 1;
-  constexpr int kShield = 3;
+  constexpr int kShield = 5;
+  constexpr int kHealing = 5;
   constexpr int kRounds = 5;
-  Card card("Halo", "Gain 1 AP and 3 shield each round for 5 rounds.",
+  Card card("Halo",
+            "Gain 1 AP, 5 HP and 5 shield each round for 5 rounds.",
             CardRarity::kEpic, CardType::kSpecial, 2, kShield);
   Card tick_card = card;
   tick_card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
   tick_card.AddEffect(
+      std::make_unique<HealEffect>(kHealing, TargetType::kSelf));
+  tick_card.AddEffect(
       std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
   card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
+  card.AddEffect(std::make_unique<HealEffect>(kHealing, TargetType::kSelf));
   card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
   card.AddEffect(std::make_unique<AddBuffEffect>(
       std::move(tick_card), kRounds - 1, TargetType::kSelf));
   return card;
 }
 
+Card CardFactory::CreateGoldenApple() {
+  constexpr int kShield = 10;
+  constexpr int kHealing = 10;
+  constexpr int kHealingPerRound = 5;
+  constexpr int kRounds = 3;
+  Card card("Golden Apple",
+            "Gain 10 shield and heal 10 HP, then heal 5 HP each round for 3 "
+            "rounds.",
+            CardRarity::kVeryRare, CardType::kHeal, 2, kHealing);
+  Card tick_card = card;
+  tick_card.AddEffect(
+      std::make_unique<HealEffect>(kHealingPerRound, TargetType::kSelf));
+  card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
+  card.AddEffect(std::make_unique<HealEffect>(kHealing, TargetType::kSelf));
+  card.AddEffect(std::make_unique<AddBuffEffect>(
+      std::move(tick_card), kRounds, TargetType::kSelf));
+  return card;
+}
+
 Card CardFactory::CreateFortress() {
-  constexpr int kShield = 40;
-  Card card("Fortress", "Gain 40 shield.", CardRarity::kVeryRare,
+  constexpr int kShield = 50;
+  Card card("Fortress", "Gain 50 shield.", CardRarity::kEpic,
             CardType::kDefense, 3, kShield);
   card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
   return card;
@@ -311,11 +336,11 @@ Card CardFactory::CreateExecution() {
 }
 
 Card CardFactory::CreateDragonsFury() {
-  constexpr int kDamage = 22;
-  constexpr int kShield = 12;
+  constexpr int kDamage = 26;
+  constexpr int kShield = 20;
   Card card("Dragon's Fury",
-            "Deal 22 damage to all enemies, then gain 12 shield.",
-            CardRarity::kEpic, CardType::kAttack, 4, kDamage);
+            "Deal 26 damage to all enemies, then gain 20 shield.",
+            CardRarity::kEpic, CardType::kAttack, 5, kDamage);
   card.AddEffect(
       std::make_unique<DamageEffect>(kDamage, TargetType::kAllEnemies));
   card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));

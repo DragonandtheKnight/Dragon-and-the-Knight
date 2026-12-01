@@ -101,14 +101,14 @@ TEST(CombatCardIntegrationTest, GuardFortressAndFirstAidApplySelfEffects) {
   defender.GetDeck().AddCard(CardFactory::CreateGuard());
   guard_combat.StartBattle();
   ASSERT_TRUE(guard_combat.UseCard(0, -1));
-  EXPECT_EQ(defender.GetShield(), 24);
+  EXPECT_EQ(defender.GetShield(), 28);
 
   Player tank("Knight", 100, kSeed);
   Combat fortress_combat(tank, {&enemy, &empty, &empty, &empty});
   tank.GetDeck().AddCard(CardFactory::CreateFortress());
   fortress_combat.StartBattle();
   ASSERT_TRUE(fortress_combat.UseCard(0, -1));
-  EXPECT_EQ(tank.GetShield(), 40);
+  EXPECT_EQ(tank.GetShield(), 50);
 }
 
 TEST(CombatCardIntegrationTest, AoeCardsHitAllLivingEnemiesAndSkipDeadOrEmpty) {
@@ -166,14 +166,14 @@ TEST(CombatCardIntegrationTest, MultiEffectCardsApplyAllEffectsInOrder) {
   Combat fury_combat(fury_player, {&a, &b, &empty, &empty});
   fury_player.GetDeck().AddCard(CardFactory::CreateDragonsFury());
   fury_combat.StartBattle();
-  // Dragon's Fury costs 4, so bank one extra point before the handover.
+  // Dragon's Fury costs 5, so bank one extra point before the handover.
   fury_combat.AddNextAp(1);
   fury_combat.EndRound();
   ASSERT_TRUE(fury_combat.UseCard(0, -1));
-  EXPECT_EQ(a.GetHp(), initial_hp - 22);
-  EXPECT_EQ(b.GetHp(), initial_hp - 22);
-  EXPECT_EQ(fury_player.GetShield(), 12);
-  EXPECT_EQ(fury_combat.GetCurrentAp(), 3);
+  EXPECT_EQ(a.GetHp(), initial_hp - 26);
+  EXPECT_EQ(b.GetHp(), initial_hp - 26);
+  EXPECT_EQ(fury_player.GetShield(), 20);
+  EXPECT_EQ(fury_combat.GetCurrentAp(), 2);
 }
 
 TEST(CombatCardIntegrationTest, InvalidTargetRejectsWithoutSpendingApOrCard) {

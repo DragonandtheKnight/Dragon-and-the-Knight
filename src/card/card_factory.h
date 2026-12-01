@@ -24,6 +24,7 @@ class CardFactory {
   static Card CreateContinuedDamage();
   static Card CreateEnergyPotion();
   static Card CreateHalo();
+  static Card CreateGoldenApple();
   static Card CreateFortress();
   static Card CreateExecution();
   static Card CreateDragonsFury();

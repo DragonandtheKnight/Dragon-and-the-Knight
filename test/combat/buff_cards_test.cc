@@ -230,7 +230,7 @@ TEST(BuffCardsTest, EnergyPotionRaisesEnergyForFourRounds) {
   EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn);
 }
 
-TEST(BuffCardsTest, HaloGrantsEnergyAndShieldForFiveRounds) {
+TEST(BuffCardsTest, HaloGrantsEnergyShieldAndHealingForFiveRounds) {
   const Card card = CardFactory::CreateHalo();
   EXPECT_EQ(card.GetName(), "Halo");
   EXPECT_EQ(card.GetRarity(), CardRarity::kEpic);
@@ -239,9 +239,10 @@ TEST(BuffCardsTest, HaloGrantsEnergyAndShieldForFiveRounds) {
   EXPECT_EQ(card.GetPrice(), 120);
   EXPECT_EQ(card.GetEffectTargetTypes(),
             (std::vector<TargetType>{TargetType::kSelf, TargetType::kSelf,
-                                     TargetType::kSelf}));
+                                     TargetType::kSelf, TargetType::kSelf}));
 
   Player player("Knight", 100, kSeed);
+  player.TakeDamage(20);
   Goblin enemy(1, kSeed);
   EmptyEnemy empty(0, kSeed + 1);
   SilentSkillCombat combat(player, {&enemy, &empty, &empty, &empty});
@@ -250,18 +251,22 @@ TEST(BuffCardsTest, HaloGrantsEnergyAndShieldForFiveRounds) {
 
   ASSERT_TRUE(combat.UseCard(0, -1));
   EXPECT_EQ(combat.GetCurrentAp(), 1);
-  EXPECT_EQ(player.GetShield(), 3);
+  EXPECT_EQ(player.GetHp(), 85);
+  EXPECT_EQ(player.GetShield(), 5);
   EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
   EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Halo"), 4);
 
+  const int expected_hp[] = {90, 95, 100, 100};
   for (int round = 1; round <= 4; ++round) {
     combat.EndRound();
-    EXPECT_EQ(player.GetShield(), 3);
+    EXPECT_EQ(player.GetHp(), expected_hp[round - 1]);
+    EXPECT_EQ(player.GetShield(), 5);
     EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn + 1);
     EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Halo"), 4 - round);
   }
 
   combat.EndRound();
+  EXPECT_EQ(player.GetHp(), 100);
   EXPECT_EQ(player.GetShield(), 0);
   EXPECT_EQ(combat.GetNextAp(), Combat::kDefaultApPerTurn);
 }

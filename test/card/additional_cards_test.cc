@@ -95,7 +95,7 @@ constexpr CardCreator kAdditionalCardCreators[] = {
     CardFactory::CreateGuard,       CardFactory::CreateShieldBash,
     CardFactory::CreateCleave,      CardFactory::CreateFirstAid,
     CardFactory::CreateFortress,    CardFactory::CreateExecution,
-    CardFactory::CreateDragonsFury,
+    CardFactory::CreateDragonsFury, CardFactory::CreateGoldenApple,
 };
 
 struct EffectOutcome {
@@ -159,8 +159,8 @@ TEST(AdditionalCardTest, RecoveryMetadata) {
 TEST(AdditionalCardTest, GuardMetadata) {
   const Card card = CardFactory::CreateGuard();
   ExpectMetadata(card, "Guard", CardRarity::kCommon, CardType::kDefense, 2, 20,
-                 24, {TargetType::kSelf});
-  ExpectDescription(card, {R"(\b24\b)", "shield|block"});
+                 28, {TargetType::kSelf});
+  ExpectDescription(card, {R"(\b28\b)", "shield|block"});
 }
 
 TEST(AdditionalCardTest, ShieldBashMetadataAndEffectOrder) {
@@ -194,9 +194,9 @@ TEST(AdditionalCardTest, FirstAidMetadata) {
 
 TEST(AdditionalCardTest, FortressMetadata) {
   const Card card = CardFactory::CreateFortress();
-  ExpectMetadata(card, "Fortress", CardRarity::kVeryRare, CardType::kDefense, 3,
-                 80, 40, {TargetType::kSelf});
-  ExpectDescription(card, {R"(\b40\b)", "shield|block"});
+  ExpectMetadata(card, "Fortress", CardRarity::kEpic, CardType::kDefense, 3,
+                 120, 50, {TargetType::kSelf});
+  ExpectDescription(card, {R"(\b50\b)", "shield|block"});
 }
 
 TEST(AdditionalCardTest, ExecutionMetadata) {
@@ -209,12 +209,23 @@ TEST(AdditionalCardTest, ExecutionMetadata) {
 
 TEST(AdditionalCardTest, DragonsFuryMetadataAndEffectOrder) {
   const Card card = CardFactory::CreateDragonsFury();
-  ExpectMetadata(card, "Dragon's Fury", CardRarity::kEpic, CardType::kAttack, 4,
-                 120, 22, {TargetType::kAllEnemies, TargetType::kSelf});
+  ExpectMetadata(card, "Dragon's Fury", CardRarity::kEpic, CardType::kAttack, 5,
+                 120, 26, {TargetType::kAllEnemies, TargetType::kSelf});
   ExpectDescription(
-      card, {R"(\b22\b[^.0-9]*damage|damage[^.0-9]*\b22\b)",
-             R"(\b12\b[^.0-9]*(shield|block)|(shield|block)[^.0-9]*\b12\b)",
+      card, {R"(\b26\b[^.0-9]*damage|damage[^.0-9]*\b26\b)",
+             R"(\b20\b[^.0-9]*(shield|block)|(shield|block)[^.0-9]*\b20\b)",
              "all enemies|(each|every) enemy"});
+}
+
+TEST(AdditionalCardTest, GoldenAppleMetadataAndEffectOrder) {
+  const Card card = CardFactory::CreateGoldenApple();
+  ExpectMetadata(card, "Golden Apple", CardRarity::kVeryRare, CardType::kHeal,
+                 2, 80, 10,
+                 {TargetType::kSelf, TargetType::kSelf, TargetType::kSelf});
+  ExpectDescription(
+      card, {R"(\b10\b[^.0-9]*(shield|block)|(shield|block)[^.0-9]*\b10\b)",
+             R"((heal|restore|recover)[^.0-9]*\b10\b|\b10\b[^.0-9]*(hp|heal))",
+             R"(\b5\b[^.0-9]*(hp|heal))"});
 }
 
 TEST(AdditionalCardTest, HeavyStrikeUsesShieldFirstOnTheSelectedEnemy) {
@@ -259,7 +270,7 @@ TEST(AdditionalCardTest, RecoveryCannotReviveADeadCaster) {
   EXPECT_FALSE(player.IsAlive());
 }
 
-TEST(AdditionalCardTest, GuardAddsTwentyFourShieldToExistingShield) {
+TEST(AdditionalCardTest, GuardAddsTwentyEightShieldToExistingShield) {
   Player player("Knight", 30, 42);
   player.AddShield(3);
   EffectContext context;
@@ -267,10 +278,10 @@ TEST(AdditionalCardTest, GuardAddsTwentyFourShieldToExistingShield) {
 
   CardFactory::CreateGuard().ApplyEffect(context);
 
-  EXPECT_EQ(player.GetShield(), 27);
+  EXPECT_EQ(player.GetShield(), 31);
 }
 
-TEST(AdditionalCardTest, FortressAddsFortyShieldToExistingShield) {
+TEST(AdditionalCardTest, FortressAddsFiftyShieldToExistingShield) {
   Player player("Knight", 30, 42);
   player.AddShield(3);
   EffectContext context;
@@ -278,7 +289,7 @@ TEST(AdditionalCardTest, FortressAddsFortyShieldToExistingShield) {
 
   CardFactory::CreateFortress().ApplyEffect(context);
 
-  EXPECT_EQ(player.GetShield(), 43);
+  EXPECT_EQ(player.GetShield(), 53);
 }
 
 TEST(AdditionalCardTest, ShieldBashDamagesItsTargetThenAddsShield) {
@@ -351,7 +362,7 @@ TEST(AdditionalCardTest, FirstAidStillGrantsShieldWhenHealingReachesMaximumHp) {
 }
 
 TEST(AdditionalCardTest, DragonsFuryDamagesEachLivingEnemyOnceAndGrantsShield) {
-  ExpectGroupDamage(CardFactory::CreateDragonsFury(), 22, 12);
+  ExpectGroupDamage(CardFactory::CreateDragonsFury(), 26, 20);
 }
 
 TEST(AdditionalCardDeckTest, CopiesAndFactoryCallsOwnIndependentEffects) {
