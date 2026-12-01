@@ -26,17 +26,15 @@ class FloorMap {
   static constexpr int kStartId = 0;
   static constexpr int kBossId = kRows * kColumns + 1;
   static constexpr int kMinFloor = 1;
-  static constexpr int kMaxFloor = 3;
-  // The total difficulty of an encounter is from column + 2 * floor to that
-  // plus kDifficultySpread, counting columns and floors from 1.
-  static constexpr int kDifficultySpread = 2;
+  static constexpr int kMaxFloor = EncounterGenerator::kMaxLevel;
 
   // Builds the layout and the encounters of floor 1.
   void GenerateMap(const LevelFactory& make_level, Rng& rng);
   // Builds the layout, then the encounter of every ordinary combat level.
   // Throws std::invalid_argument unless floor is from kMinFloor to kMaxFloor.
   // If it throws, the map keeps what it had before the call.
-  void GenerateMap(const LevelFactory& make_level, Rng& rng, int floor);
+  void GenerateMap(const LevelFactory& make_level, Rng& rng, int floor,
+                   const EncounterSettings& settings = {});
   void DisplayPaths() const;
   std::vector<int> GetAvailablePaths() const;
   bool MoveTo(int id);

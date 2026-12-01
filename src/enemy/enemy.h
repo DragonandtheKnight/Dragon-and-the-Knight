@@ -17,6 +17,8 @@ class Enemy {
   void TakeDamage(int dmg);
   int GetHp() const;
   int GetMaxHp() const;
+  // Sets max HP, at least 1, and refills HP to it. For setting up a battle.
+  void SetMaxHp(int max_hp);
   void Heal(int heal);
   int GetDifficulty() const;
   int GetLevel() const;

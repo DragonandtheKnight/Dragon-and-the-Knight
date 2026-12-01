@@ -55,13 +55,14 @@ void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng) {
 }
 
 void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng,
-                           int floor) {
+                           int floor, const EncounterSettings& settings) {
   if (!make_level) {
     throw std::invalid_argument("The level factory is empty");
   }
   if (floor < kMinFloor || floor > kMaxFloor) {
     throw std::invalid_argument("The floor is out of range");
   }
+  const EncounterGenerator generator(settings);
 
   std::vector<int> order;
   for (int id = GridId(1, 0); id < kBossId; ++id) {
@@ -172,8 +173,6 @@ void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng,
   }
 
   // Encounters come last so a seed gives the same layout as it did before.
-  const EncounterGenerator generator(kColumns + 2 * floor +
-                                     kDifficultySpread);
   std::vector<std::vector<EnemySpec>> new_encounters(kBossId + 1);
   for (int id = GridId(0, 0); id < kBossId; ++id) {
     const Level* level = new_levels[id].get();
@@ -181,9 +180,7 @@ void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng,
         level->IsFinalLevel()) {
       continue;
     }
-    const int min_total = ColumnOf(id) + 1 + 2 * floor;
-    new_encounters[id] =
-        generator.Generate(min_total, min_total + kDifficultySpread, rng);
+    new_encounters[id] = generator.Generate(floor, ColumnOf(id), rng);
   }
 
   levels_ = std::move(new_levels);
