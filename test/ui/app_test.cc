@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "combat/combat.h"
 #include "combat/combat_log.h"
@@ -12,6 +13,9 @@
 #include "game/game.h"
 #include "game/game_state_machine.h"
 #include "gtest/gtest.h"
+#include "level/level.h"
+#include "level/level_type.h"
+#include "level/shop.h"
 #include "map/floor_map.h"
 #include "ui/screen_text.h"
 #include "ui/widgets.h"
@@ -420,4 +424,169 @@ TEST_F(PostBattleLogAppTest, FinalVictoryKeepsTheBossLogUntilANewRun) {
   EXPECT_EQ(entries.front().type, CombatLogEventType::kRoundStarted);
   EXPECT_EQ(entries.front().round_number, 1);
   EXPECT_FALSE(Shows(root_, "Dragon King #1: defeated"));
+}
+
+TEST_F(PostBattleLogAppTest, MultiTurnBattleCardTargetCancelDeckAndLog) {
+  ASSERT_NO_FATAL_FAILURE(StartFirstBattle());
+
+  for (int turn = 0; turn < 3 && app_.GetScreen() == GameScreen::kBattle;
+       ++turn) {
+    if (Click(root_, "Strike")) {
+      ASSERT_TRUE(Shows(root_, "Choose a target"));
+      Press(root_, ftxui::Event::Escape);
+      EXPECT_FALSE(Shows(root_, "Choose a target"));
+    }
+    if (Click(root_, "Defend")) {
+      EXPECT_EQ(app_.GetScreen(), GameScreen::kBattle);
+    }
+    if (Click(root_, "Strike")) {
+      Press(root_, ftxui::Event::Return);
+    }
+    if (app_.GetScreen() != GameScreen::kBattle) {
+      break;
+    }
+    Press(root_, ftxui::Event::Character('b'));
+    ASSERT_EQ(app_.GetScreen(), GameScreen::kInventory);
+    Press(root_, ftxui::Event::Escape);
+    ASSERT_EQ(app_.GetScreen(), GameScreen::kBattle);
+
+    Press(root_, ftxui::Event::PageUp);
+    Press(root_, ftxui::Event::PageDown);
+    Press(root_, ftxui::Event::End);
+    Press(root_, ftxui::Event::Character('e'));
+  }
+
+  for (int draw = 0; draw < 4 && app_.GetScreen() == GameScreen::kBattle &&
+                     !Shows(root_, "Strike");
+       ++draw) {
+    Press(root_, ftxui::Event::Character('e'));
+  }
+  if (app_.GetScreen() == GameScreen::kBattle) {
+    ASSERT_NO_FATAL_FAILURE(WinWithStrike());
+  }
+  ASSERT_EQ(app_.GetScreen(), GameScreen::kLoot);
+  Press(root_, ftxui::Event::Character('l'));
+  EXPECT_TRUE(Shows(root_, "Combat Log"));
+  Press(root_, ftxui::Event::PageUp);
+  Press(root_, ftxui::Event::End);
+  Press(root_, ftxui::Event::Escape);
+  ASSERT_TRUE(Click(root_, "Skip"));
+  EXPECT_EQ(app_.GetScreen(), GameScreen::kMap);
+}
+
+TEST_F(PostBattleLogAppTest,
+       ShopFlowExercisesHealBackpackExchangeCancelAndConfirm) {
+  ASSERT_NO_FATAL_FAILURE(StartRun());
+  bool exercised_shop = false;
+  for (int step = 0;
+       step < Game::kFloors * 2 * FloorMap::kBossId && !exercised_shop;
+       ++step) {
+    SCOPED_TRACE(step);
+    switch (app_.GetScreen()) {
+      case GameScreen::kMap: {
+        const FloorMap& map = app_.GetGame()->GetMap();
+        const std::vector<int> paths = map.GetAvailablePaths();
+        ASSERT_FALSE(paths.empty());
+        int chosen = 1;
+        for (int i = 0; i < static_cast<int>(paths.size()); ++i) {
+          if (map.GetLevel(paths[i])->GetType() == LevelType::kShop) {
+            chosen = i + 1;
+            break;
+          }
+        }
+        Press(root_,
+              ftxui::Event::Character(static_cast<char>('0' + chosen)));
+        break;
+      }
+      case GameScreen::kBattle:
+        for (int wait = 0;
+             wait < 3 && app_.GetScreen() == GameScreen::kBattle &&
+             app_.GetGame()->GetPlayer().GetHp() ==
+                 app_.GetGame()->GetPlayer().GetMaxHp();
+             ++wait) {
+          Press(root_, ftxui::Event::Character('e'));
+        }
+        for (int draw = 0;
+             draw < 4 && app_.GetScreen() == GameScreen::kBattle &&
+             !Shows(root_, "Strike");
+             ++draw) {
+          Press(root_, ftxui::Event::Character('e'));
+        }
+        ASSERT_NO_FATAL_FAILURE(WinWithStrike());
+        ASSERT_TRUE(Click(root_, "Skip"));
+        break;
+      case GameScreen::kNodeEvent:
+        if (!Click(root_, "Continue")) {
+          ASSERT_TRUE(Click(root_, "Leave"));
+        }
+        break;
+      case GameScreen::kFloorTransition:
+        ASSERT_TRUE(Click(root_, "Continue"));
+        break;
+      case GameScreen::kShop: {
+        const Game& game = *app_.GetGame();
+        const Shop* shop = game.GetShop();
+        ASSERT_NE(shop, nullptr);
+        int affordable_index = -1;
+        for (int i = 0; i < static_cast<int>(shop->GetPrices().size()); ++i) {
+          if (game.GetPlayer().GetGold() >=
+              shop->GetPrices()[i] + Game::kHealPrice) {
+            affordable_index = i;
+            break;
+          }
+        }
+        if (affordable_index < 0) {
+          Press(root_, ftxui::Event::Escape);
+          break;
+        }
+
+        Press(root_, ftxui::Event::Character('b'));
+        ASSERT_EQ(app_.GetScreen(), GameScreen::kInventory);
+        Press(root_, ftxui::Event::Escape);
+        ASSERT_EQ(app_.GetScreen(), GameScreen::kShop);
+
+        const int gold_before_heal = game.GetPlayer().GetGold();
+        const int hp_before_heal = game.GetPlayer().GetHp();
+        ASSERT_LT(hp_before_heal, game.GetPlayer().GetMaxHp());
+        ASSERT_TRUE(Click(root_, "Heal 15 HP"));
+        EXPECT_EQ(game.GetPlayer().GetGold(),
+                  gold_before_heal - Game::kHealPrice);
+        EXPECT_GT(game.GetPlayer().GetHp(), hp_before_heal);
+
+        const std::string offer_name =
+            shop->GetCards()[affordable_index].GetName();
+        auto pick_offer = [&] {
+          for (int i = 0; i < affordable_index; ++i) {
+            Press(root_, ftxui::Event::ArrowRight);
+          }
+          Press(root_, ftxui::Event::Return);
+        };
+
+        // Pick, then cancel the exchange.
+        Press(root_, ftxui::Event::Character('b'));
+        Press(root_, ftxui::Event::Escape);
+        pick_offer();
+        ASSERT_EQ(app_.GetScreen(), GameScreen::kExchangeCard);
+        Press(root_, ftxui::Event::Escape);
+        ASSERT_EQ(app_.GetScreen(), GameScreen::kShop);
+        EXPECT_EQ(game.GetPendingCard(), nullptr);
+
+        // Pick again and confirm the exchange.
+        pick_offer();
+        ASSERT_EQ(app_.GetScreen(), GameScreen::kExchangeCard);
+        Press(root_, ftxui::Event::Return);
+        ASSERT_EQ(app_.GetScreen(), GameScreen::kShop);
+        EXPECT_EQ(game.GetPlayer().GetDeck().GetCards().back().GetName(),
+                  offer_name);
+
+        Press(root_, ftxui::Event::Escape);
+        ASSERT_EQ(app_.GetScreen(), GameScreen::kMap);
+        exercised_shop = true;
+        break;
+      }
+      default:
+        FAIL() << "Unexpected screen while looking for a shop";
+    }
+  }
+  EXPECT_TRUE(exercised_shop);
 }

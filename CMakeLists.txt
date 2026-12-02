@@ -8,12 +8,37 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(ENABLE_COVERAGE "Instrument the build for gcov/lcov reports" OFF)
+option(ENABLE_SANITIZERS
+    "Instrument the build with AddressSanitizer (and LeakSanitizer on Linux)"
+    OFF)
+if(ENABLE_COVERAGE AND ENABLE_SANITIZERS)
+    message(FATAL_ERROR
+        "ENABLE_COVERAGE and ENABLE_SANITIZERS cannot be enabled together")
+endif()
+
+if(ENABLE_SANITIZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        message(FATAL_ERROR "ENABLE_SANITIZERS needs GCC or Clang")
+    endif()
+    set(SANITIZER_FLAGS -fsanitize=address)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        list(APPEND SANITIZER_FLAGS -fsanitize=leak)
+    else()
+        message(STATUS
+            "LeakSanitizer is not supported on ${CMAKE_SYSTEM_NAME}; "
+            "enabling AddressSanitizer only")
+    endif()
+    add_compile_options(
+        ${SANITIZER_FLAGS} -g -O0 -fno-inline -fno-omit-frame-pointer)
+    add_link_options(${SANITIZER_FLAGS})
+endif()
+
 set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 set(FTXUI_QUIET ON CACHE BOOL "" FORCE)
 add_subdirectory(lib/ftxui EXCLUDE_FROM_ALL)
 
-# Declared after FTXUI so the third-party library is not instrumented.
-option(ENABLE_COVERAGE "Instrument the build for gcov/lcov reports" OFF)
+# Applied after FTXUI so the third-party library is not instrumented.
 if(ENABLE_COVERAGE)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         message(FATAL_ERROR "ENABLE_COVERAGE needs GCC or Clang")
