@@ -14,12 +14,12 @@
 #include "combat/buff.h"
 #include "combat/combat.h"
 #include "enemy/enemy.h"
-#include "enemy/enemy_type.h"
 #include "ftxui/component/component.hpp"
 #include "ftxui/component/event.hpp"
 #include "ftxui/dom/elements.hpp"
 #include "ftxui/screen/color.hpp"
 #include "player/player.h"
+#include "ui/combat_log_view.h"
 #include "ui/widgets.h"
 
 namespace {
@@ -27,44 +27,6 @@ namespace {
 constexpr int kEnemyWidth = 15;
 constexpr int kPlayerWidth = 18;
 constexpr int kNoCard = -1;
-
-std::string NameOf(EnemyType type) {
-  switch (type) {
-    case EnemyType::kEmpty:
-      return "";
-    case EnemyType::kGiantBaby:
-      return "Giant Baby";
-    case EnemyType::kGiant:
-      return "Giant";
-    case EnemyType::kGiantKing:
-      return "Giant King";
-    case EnemyType::kSlime:
-      return "Slime";
-    case EnemyType::kSlimeHuge:
-      return "Huge Slime";
-    case EnemyType::kSlimeKing:
-      return "Slime King";
-    case EnemyType::kGoblin:
-      return "Goblin";
-    case EnemyType::kGoblinCaptain:
-      return "Goblin Captain";
-    case EnemyType::kGoblinKing:
-      return "Goblin King";
-    case EnemyType::kShaman:
-      return "Shaman";
-    case EnemyType::kShamanLeader:
-      return "Shaman Leader";
-    case EnemyType::kShamanKing:
-      return "Shaman King";
-    case EnemyType::kDragonBaby:
-      return "Baby Dragon";
-    case EnemyType::kDragonAdult:
-      return "Dragon";
-    case EnemyType::kDragonKing:
-      return "Dragon King";
-  }
-  return "";
-}
 
 // A card that only ever acts on the player never needs an enemy picked, even
 // when its type says it is an attack or a special card.
@@ -163,15 +125,16 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
           const bool targeted = state->targeting_card != kNoCard && focused;
           ftxui::Element box =
               ftxui::window(
-                  // Block sits in the border to leave room for the intent.
+                  // Shield sits in the border to leave room for the intent.
                   ftxui::hbox({
                       ftxui::text(" " + std::to_string(slot + 1) + " "),
-                      ftxui::text("Block " + std::to_string(enemy.GetShield()) +
-                                  " ") |
+                      ftxui::text("Shield " +
+                                  std::to_string(enemy.GetShield()) + " ") |
                           ftxui::color(ftxui::Color::Blue),
                   }),
                   ftxui::vbox({
-                      ftxui::text(NameOf(enemy.GetName())) | ftxui::bold,
+                      ftxui::text(EnemyDisplayName(enemy.GetName())) |
+                          ftxui::bold,
                       HpBar(enemy.GetHp(), enemy.GetMaxHp(), ftxui::Color::Red),
                       enemy.IsAlive()
                           ? RenderIntent(combat.GetNextActCard(slot))
@@ -246,6 +209,11 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
   ftxui::Component layout =
       ftxui::Container::Vertical({enemy_row, hand_row, button_row});
   hand_row->TakeFocus();
+  const auto log_view = MakeCombatLogView(combat.GetLog(), [&combat](int slot) {
+    return slot >= 0 && slot < Combat::kMaxEnemySlots
+               ? EnemyDisplayName(combat.GetEnemy(slot)->GetName())
+               : std::string();
+  });
 
   ftxui::Component screen = ftxui::Renderer(layout, [=, &player, &combat] {
     // Playing a card shrinks the hand; keep the focus on a card that is drawn.
@@ -267,7 +235,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
             ftxui::text(" " + player.GetName() + " "),
             ftxui::vbox({
                 HpBar(player.GetHp(), player.GetMaxHp(), ftxui::Color::Green),
-                ftxui::text("Block " + std::to_string(player.GetShield())) |
+                ftxui::text("Shield " + std::to_string(player.GetShield())) |
                     ftxui::color(ftxui::Color::Blue),
                 ftxui::vbox(std::move(buffs)),
             })) |
@@ -283,7 +251,8 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
             : RenderKeyHints({{"Arrows", "choose"},
                               {"Enter", "play"},
                               {"e", "end turn"},
-                              {"b", "deck"}});
+                              {"b", "deck"},
+                              {"PgUp/PgDn", "log"}});
     ftxui::Element hand_view =
         hand->empty()
             ? ftxui::text("No cards left. End the turn to draw.") | ftxui::dim
@@ -291,7 +260,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
 
     return ftxui::vbox({
         RenderStatusBar(player, "Battle", "Floor " + std::to_string(floor)),
-        ftxui::separator(),
+        ftxui::separator() | ftxui::yflex_shrink,
         ftxui::hbox({knight, ftxui::filler(), enemy_row->Render()}),
         hand_view,
         ftxui::hbox({
@@ -319,10 +288,14 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
             button_row->Render() | ftxui::vcenter,
         }),
         hints,
+        log_view->Render(),
     });
   });
 
   return ftxui::CatchEvent(screen, [=](const ftxui::Event& event) {
+    if (log_view->OnEvent(event)) {
+      return true;
+    }
     if (event == ftxui::Event::Escape && state->targeting_card != kNoCard) {
       state->targeting_card = kNoCard;
       hand_row->TakeFocus();

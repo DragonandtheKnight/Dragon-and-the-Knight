@@ -8,12 +8,37 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(ENABLE_COVERAGE "Instrument the build for gcov/lcov reports" OFF)
+option(ENABLE_SANITIZERS
+    "Instrument the build with AddressSanitizer (and LeakSanitizer on Linux)"
+    OFF)
+if(ENABLE_COVERAGE AND ENABLE_SANITIZERS)
+    message(FATAL_ERROR
+        "ENABLE_COVERAGE and ENABLE_SANITIZERS cannot be enabled together")
+endif()
+
+if(ENABLE_SANITIZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        message(FATAL_ERROR "ENABLE_SANITIZERS needs GCC or Clang")
+    endif()
+    set(SANITIZER_FLAGS -fsanitize=address)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        list(APPEND SANITIZER_FLAGS -fsanitize=leak)
+    else()
+        message(STATUS
+            "LeakSanitizer is not supported on ${CMAKE_SYSTEM_NAME}; "
+            "enabling AddressSanitizer only")
+    endif()
+    add_compile_options(
+        ${SANITIZER_FLAGS} -g -O0 -fno-inline -fno-omit-frame-pointer)
+    add_link_options(${SANITIZER_FLAGS})
+endif()
+
 set(FTXUI_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 set(FTXUI_QUIET ON CACHE BOOL "" FORCE)
 add_subdirectory(lib/ftxui EXCLUDE_FROM_ALL)
 
-# Declared after FTXUI so the third-party library is not instrumented.
-option(ENABLE_COVERAGE "Instrument the build for gcov/lcov reports" OFF)
+# Applied after FTXUI so the third-party library is not instrumented.
 if(ENABLE_COVERAGE)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         message(FATAL_ERROR "ENABLE_COVERAGE needs GCC or Clang")
@@ -186,6 +211,7 @@ target_sources(dragon_knight_ui
     PRIVATE
         src/ui/app.cc
         src/ui/battle_screen.cc
+        src/ui/combat_log_view.cc
         src/ui/exchange_card_screen.cc
         src/ui/floor_transition_screen.cc
         src/ui/game_over_screen.cc
@@ -206,6 +232,7 @@ target_sources(dragon_knight_ui
     FILES
         src/ui/app.h
         src/ui/battle_screen.h
+        src/ui/combat_log_view.h
         src/ui/exchange_card_screen.h
         src/ui/game_over_screen.h
         src/ui/map_lines.h
@@ -398,6 +425,7 @@ add_executable(combat_tests
     test/combat/combat_test.cc
     test/combat/combat_buff_test.cc
     test/combat/combat_card_integration_test.cc
+    test/combat/combat_log_test.cc
     test/combat/damage_player_effect_test.cc
     test/combat/heal_target_effect_test.cc
     test/combat/shield_target_effect_test.cc
@@ -450,6 +478,7 @@ gtest_discover_tests(
 add_executable(dragon_knight_tests
     test/ui/app_test.cc
     test/ui/battle_screen_test.cc
+    test/ui/combat_log_view_test.cc
     test/ui/exchange_card_screen_test.cc
     test/ui/floor_transition_screen_test.cc
     test/ui/game_over_screen_test.cc

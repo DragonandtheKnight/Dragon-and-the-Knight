@@ -1,12 +1,49 @@
 #include "combat/combat.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdlib>
+#include <memory>
+#include <optional>
 #include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "card/effect_context.h"
 #include "card/target_type.h"
+#include "combat/buff.h"
+#include "combat/combat_log.h"
 #include "combat/enemy_skill_cards.h"
+
+namespace {
+
+struct EffectSnapshot {
+  Combat::StateSnapshot combatants;
+  std::vector<BuffInfo> buffs;
+};
+
+void AppendHpAndShieldChanges(const Combat::CombatantSnapshot& before,
+                              const Combat::CombatantSnapshot& after,
+                              CombatLogTarget target,
+                              std::optional<int> enemy_slot,
+                              std::vector<CombatLogEntry>& entries) {
+  const int hp_change = after.hp - before.hp;
+  if (hp_change != 0) {
+    const auto type =
+        hp_change < 0 ? CombatLogEventType::kDamage : CombatLogEventType::kHeal;
+    entries.push_back({type, {}, target, enemy_slot, std::abs(hp_change)});
+  }
+
+  const int shield_change = after.shield - before.shield;
+  if (shield_change != 0) {
+    const auto type = shield_change < 0 ? CombatLogEventType::kShieldLost
+                                        : CombatLogEventType::kShieldGained;
+    entries.push_back({type, {}, target, enemy_slot, std::abs(shield_change)});
+  }
+}
+
+}  // namespace
 
 Combat::Combat(Player& player, const std::vector<Enemy*>& slots)
     : player_(player),
@@ -67,7 +104,86 @@ bool Combat::IsOver() const {
   return true;
 }
 
+Combat::StateSnapshot Combat::CaptureSnapshot() const {
+  StateSnapshot snapshot;
+  snapshot.player = {player_.GetHp(), player_.GetShield(), player_.IsAlive()};
+  for (int slot = 0; slot < kMaxEnemySlots; ++slot) {
+    const Enemy& enemy = *enemies_[slot];
+    if (!enemy.IsEmpty()) {
+      snapshot.enemy_slots[slot] =
+          CombatantSnapshot{enemy.GetHp(), enemy.GetShield(), enemy.IsAlive()};
+    }
+  }
+  return snapshot;
+}
+
+std::vector<CombatLogEntry> Combat::CompareSnapshots(
+    const StateSnapshot& before, const StateSnapshot& after) {
+  std::vector<CombatLogEntry> entries;
+  AppendHpAndShieldChanges(before.player, after.player,
+                           CombatLogTarget::kPlayer, std::nullopt, entries);
+
+  for (int slot = 0; slot < kMaxEnemySlots; ++slot) {
+    const auto& before_enemy = before.enemy_slots[slot];
+    const auto& after_enemy = after.enemy_slots[slot];
+    if (!before_enemy || !after_enemy) {
+      continue;
+    }
+
+    AppendHpAndShieldChanges(*before_enemy, *after_enemy,
+                             CombatLogTarget::kEnemy, slot, entries);
+    if (before_enemy->is_alive && !after_enemy->is_alive) {
+      entries.push_back({CombatLogEventType::kEnemyDefeated,
+                         {},
+                         CombatLogTarget::kEnemy,
+                         slot,
+                         0});
+    }
+  }
+  return entries;
+}
+
+void Combat::AppendLogEntry(CombatLogEntry entry) {
+  entry.round_number = round_number_;
+  log_.AddEntry(std::move(entry));
+}
+
+void Combat::ConfigureEffectLogging(EffectContext& context,
+                                    std::string action_name,
+                                    CombatLogSource source,
+                                    std::optional<int> source_enemy_slot) {
+  const auto before = std::make_shared<EffectSnapshot>();
+  context.before_effect = [this, before](const EffectContext&) {
+    before->combatants = CaptureSnapshot();
+    before->buffs = buff_.GetBuffs();
+  };
+  context.after_effect = [this, before, action_name = std::move(action_name),
+                          source, source_enemy_slot](const EffectContext&) {
+    for (CombatLogEntry& entry :
+         CompareSnapshots(before->combatants, CaptureSnapshot())) {
+      entry.action_name = action_name;
+      entry.source = source;
+      entry.source_enemy_slot = source_enemy_slot;
+      AppendLogEntry(std::move(entry));
+    }
+    for (const BuffInfo& buff : buff_.GetBuffs()) {
+      const auto previous = std::find_if(
+          before->buffs.begin(), before->buffs.end(),
+          [&buff](const BuffInfo& info) { return info.name == buff.name; });
+      if (previous == before->buffs.end() ||
+          buff.remaining_rounds > previous->remaining_rounds) {
+        CombatLogEntry entry{CombatLogEventType::kBuffAdded, buff.name};
+        entry.source = source;
+        entry.source_enemy_slot = source_enemy_slot;
+        entry.buff_remaining_rounds = buff.remaining_rounds;
+        AppendLogEntry(std::move(entry));
+      }
+    }
+  };
+}
+
 void Combat::StartBattle() {
+  log_.Clear();
   Deck& deck = player_.GetDeck();
   deck.StartBattle();
   deck.Shuffle();
@@ -78,6 +194,8 @@ void Combat::StartBattle() {
   }
   current_ap_ = kDefaultApPerTurn;
   next_ap_ = kDefaultApPerTurn;
+  round_number_ = 1;
+  AppendLogEntry({CombatLogEventType::kRoundStarted, {}});
 }
 
 bool Combat::UseCard(int card_index, int target_slot) {
@@ -129,6 +247,10 @@ bool Combat::UseCard(int card_index, int target_slot) {
   ctx.target_enemy = target;
   ctx.player_targets = {&player_};
   ctx.enemy_targets = enemies_;
+  CombatLogEntry action{CombatLogEventType::kCardPlayed, played.GetName()};
+  action.source = CombatLogSource::kPlayer;
+  ConfigureEffectLogging(ctx, action.action_name, action.source);
+  AppendLogEntry(std::move(action));
   played.ApplyEffect(ctx);
   return true;
 }
@@ -149,6 +271,12 @@ void Combat::ResolveOneSkill(EnemySkill skill, int slot) {
   ctx.target_player = &player_;
   ctx.player_targets = {&player_};
   ctx.enemy_targets = enemies_;
+  CombatLogEntry action{CombatLogEventType::kEnemyAction, card->GetName()};
+  action.source = CombatLogSource::kEnemy;
+  action.source_enemy_slot = slot;
+  ConfigureEffectLogging(ctx, action.action_name, action.source,
+                         action.source_enemy_slot);
+  AppendLogEntry(std::move(action));
   card->ApplyEffect(ctx);
 }
 
@@ -189,7 +317,25 @@ void Combat::EndRound() {
     current_ap_ = player_.GetMaxEnergy();
   }
   next_ap_ = kDefaultApPerTurn;
-  buff_.ApplyBuffs(ctx);
+  ++round_number_;
+  AppendLogEntry({CombatLogEventType::kRoundStarted, {}});
+
+  BuffTickHooks hooks;
+  hooks.before_tick = [this](const Card& card, EffectContext& tick_context,
+                             int remaining_rounds) {
+    CombatLogEntry trigger{CombatLogEventType::kBuffTriggered, card.GetName()};
+    trigger.source = CombatLogSource::kPlayer;
+    trigger.buff_remaining_rounds = remaining_rounds;
+    ConfigureEffectLogging(tick_context, trigger.action_name, trigger.source);
+    AppendLogEntry(std::move(trigger));
+  };
+  hooks.on_expired = [this](const Card& card) {
+    CombatLogEntry expiry{CombatLogEventType::kBuffExpired, card.GetName()};
+    expiry.source = CombatLogSource::kPlayer;
+    expiry.buff_remaining_rounds = 0;
+    AppendLogEntry(std::move(expiry));
+  };
+  buff_.ApplyBuffs(ctx, hooks);
   for (slot = 0; slot < kMaxEnemySlots; slot++) {
     next_acts_[slot] = enemies_[slot]->CalculateMove();
   }
@@ -198,6 +344,8 @@ void Combat::EndRound() {
 Buff& Combat::GetBuff() { return buff_; }
 
 const Buff& Combat::GetBuff() const { return buff_; }
+
+const CombatLog& Combat::GetLog() const { return log_; }
 
 const Card* Combat::GetSkillCard(EnemySkill skill) const {
   return GetEnemySkillCard(skill);

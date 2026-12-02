@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "card/card_effect.h"
 #include "card/card_rarity.h"
 #include "card/effect_context.h"
 
@@ -25,6 +26,17 @@ int DefaultCardPrice(CardRarity rarity) {
       return 20;
   }
   return 20;
+}
+
+void ApplyEffectWithCallbacks(const CardEffect& effect,
+                              EffectContext& context) {
+  if (context.before_effect) {
+    context.before_effect(context);
+  }
+  effect.Apply(context);
+  if (context.after_effect) {
+    context.after_effect(context);
+  }
 }
 
 }  // namespace
@@ -99,7 +111,7 @@ bool Card::EffectUsesExplicitTargeting(std::size_t index) const {
 
 void Card::ApplyEffect(EffectContext& context) const {
   for (const auto& effect : effects_) {
-    effect->Apply(context);
+    ApplyEffectWithCallbacks(*effect, context);
   }
 }
 
@@ -110,7 +122,7 @@ void Card::ApplyEffect(std::vector<EffectContext>& contexts) const {
   }
 
   for (std::size_t i = 0; i < effects_.size(); ++i) {
-    effects_[i]->Apply(contexts[i]);
+    ApplyEffectWithCallbacks(*effects_[i], contexts[i]);
   }
 }
 

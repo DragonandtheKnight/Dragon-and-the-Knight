@@ -89,6 +89,65 @@ TEST_F(CombatBuffTest, GetBuffReturnsTheOwnedObjectAndAConstView) {
   EXPECT_TRUE(other.GetBuff().GetBuffs().empty());
 }
 
+TEST_F(CombatBuffTest, TickCallbacksDoNotLeakIntoOtherTicksOrCards) {
+  std::vector<std::string> calls;
+  EffectContext ctx;
+  ctx.player = &player_;
+  ctx.before_effect = [&](const EffectContext&) {
+    calls.push_back("original before");
+  };
+  ctx.after_effect = [&](const EffectContext&) {
+    calls.push_back("original after");
+  };
+  const Card instrumented_tick =
+      MakeCard("Instrumented", [&](EffectContext& c) {
+        calls.push_back("instrumented tick");
+        c.target = &enemy_;
+        c.enemy_targets = {&enemy_};
+      });
+  const Card ordinary_tick = MakeCard("Ordinary", [&](EffectContext& c) {
+    calls.push_back("ordinary tick");
+    EXPECT_EQ(c.target, &enemy_);
+    EXPECT_EQ(c.enemy_targets, (std::vector<Enemy*>{&enemy_}));
+  });
+  Buff& buffs = combat_.GetBuff();
+  buffs.AddBuff(instrumented_tick, 2);
+  buffs.AddBuff(ordinary_tick, 1);
+  BuffTickHooks hooks;
+  hooks.before_tick = [&](const Card& card, EffectContext& tick,
+                          int remaining) {
+    if (card.GetName() == "Instrumented") {
+      EXPECT_EQ(remaining, 2);
+      tick.before_effect = [&](const EffectContext&) {
+        calls.push_back("tick before");
+      };
+      tick.after_effect = [&](const EffectContext&) {
+        calls.push_back("tick after");
+      };
+    }
+  };
+  hooks.on_expired = [&](const Card& card) {
+    calls.push_back(card.GetName() + " expires");
+  };
+
+  buffs.ApplyBuffs(ctx, hooks);
+  EXPECT_EQ(buffs.GetRemainingRounds("Instrumented"), 1);
+  EXPECT_EQ(buffs.GetRemainingRounds("Ordinary"), 0);
+  const Card played = MakeCard("Played", [&](EffectContext& c) {
+    calls.push_back("played card");
+    EXPECT_EQ(c.player, &player_);
+    EXPECT_EQ(c.target, &enemy_);
+    EXPECT_EQ(c.enemy_targets, (std::vector<Enemy*>{&enemy_}));
+  });
+  played.ApplyEffect(ctx);
+
+  EXPECT_EQ(calls, (std::vector<std::string>{
+                       "tick before", "instrumented tick", "tick after",
+                       "original before", "ordinary tick", "original after",
+                       "Ordinary expires", "original before", "played card",
+                       "original after"}));
+}
+
 TEST_F(CombatBuffTest, PlayedCardRegistersABuffThatTicksOncePerRound) {
   int calls = 0;
   const Card tick = MakeCard("Tick", [&](EffectContext&) { ++calls; });

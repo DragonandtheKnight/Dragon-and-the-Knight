@@ -1,5 +1,6 @@
 #include "ui/battle_screen.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -75,6 +76,8 @@ class BattleScreenTest : public testing::Test {
   int deck_opens_ = 0;
   ftxui::Component screen_;
 };
+
+using BattleScreenCombatLogTest = BattleScreenTest;
 
 }  // namespace
 
@@ -191,7 +194,7 @@ TEST_F(BattleScreenTest, RedrawShowsTheChangedBattle) {
   goblin_.TakeDamage(3);
   player_.AddShield(4);
 
-  EXPECT_TRUE(Shows(screen_, "Block 4"));
+  EXPECT_TRUE(Shows(screen_, "Shield 4"));
   EXPECT_TRUE(Shows(screen_, "HP " + std::to_string(goblin_.GetHp())));
 }
 
@@ -269,10 +272,10 @@ TEST(BattleScreenNoActionsTest, MissingCallbacksDoNothing) {
   EXPECT_NO_THROW(Press(screen, ftxui::Event::Character('b')));
 }
 
-TEST_F(BattleScreenTest, EnemyBlockIsShownOnItsFrame) {
+TEST_F(BattleScreenTest, EnemyShieldIsShownOnItsFrame) {
   goblin_.AddShield(7);
 
-  EXPECT_TRUE(Shows(screen_, " 1 Block 7 "));
+  EXPECT_TRUE(Shows(screen_, " 1 Shield 7 "));
 }
 
 TEST_F(BattleScreenTest, KeyHintsFitOnTheScreen) {
@@ -304,12 +307,36 @@ TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
     if (combat.GetNextAct(0) != EnemySkill::kGoblinDashLv3) {
       continue;
     }
-    ftxui::Component screen = MakeBattleScreen(player, combat, 3, {});
+    int target = -1;
+    int end_turns = 0;
+    BattleScreenActions actions;
+    actions.on_play_card = [&target](int, int slot) { target = slot; };
+    actions.on_end_turn = [&end_turns] { ++end_turns; };
+    const auto screen = MakeBattleScreen(player, combat, 3, std::move(actions));
 
     EXPECT_TRUE(Shows(screen, "dmg"));
     EXPECT_TRUE(Shows(screen, "Draw 3  Discard 0"));
     EXPECT_TRUE(Shows(screen, "e end turn"));
     EXPECT_TRUE(Shows(screen, "Common"));
+    EXPECT_TRUE(Shows(screen, "Combat Log"));
+    EXPECT_TRUE(Shows(screen, "Round 1"));
+    const std::string text = PlainText(Draw(screen));
+    const auto occurrences = [&text](const std::string& label) {
+      int count = 0;
+      for (std::size_t offset = text.find(label); offset != std::string::npos;
+           offset = text.find(label, offset + label.size())) {
+        ++count;
+      }
+      return count;
+    };
+    EXPECT_EQ(occurrences("dmg"), 4);
+    EXPECT_EQ(occurrences("Common"), 5);
+    ASSERT_TRUE(Click(screen, "Strike"));
+    Press(screen, ftxui::Event::ArrowRight);
+    Press(screen, ftxui::Event::Return);
+    EXPECT_EQ(target, 1);
+    Press(screen, ftxui::Event::Character('e'));
+    EXPECT_EQ(end_turns, 1);
     return;
   }
   FAIL() << "No seed gave a level 3 goblin a dash";
@@ -368,4 +395,54 @@ TEST(BattleScreenSelfOnlyTest, AllEnemyCardsStillAskForATarget) {
   ASSERT_TRUE(Click(screen, "Whirlwind"));
   EXPECT_TRUE(plays.empty());
   EXPECT_TRUE(Shows(screen, "Choose a target"));
+}
+
+TEST_F(BattleScreenCombatLogTest, ShowsLiveLogBelowTheBattleHints) {
+  const auto screen = Draw(screen_);
+  const auto log = FindText(screen, "Combat Log");
+  const auto hints = FindText(screen, "e end turn");
+  ASSERT_TRUE(log && hints);
+  EXPECT_GT(log->y, hints->y);
+  EXPECT_TRUE(Shows(screen_, "Round 1"));
+
+  const int strike = HandIndexOf("Strike");
+  ASSERT_GE(strike, 0);
+  ASSERT_TRUE(combat_.UseCard(strike, 0));
+  EXPECT_TRUE(Shows(screen_, "Player plays Strike"));
+  combat_.EndRound();
+  EXPECT_TRUE(Shows(screen_, "Round 2"));
+  bool saw_enemy_damage = false;
+  for (int page = 0; page < 7; ++page) {
+    Press(screen_, ftxui::Event::PageUp);
+    saw_enemy_damage =
+        saw_enemy_damage || Shows(screen_, "Goblin #1 -> Player: -5 HP");
+  }
+  EXPECT_TRUE(saw_enemy_damage);
+  EXPECT_TRUE(Shows(screen_, "Round 1"));
+  EXPECT_FALSE(Shows(screen_, "Round 2"));
+  Press(screen_, ftxui::Event::End);
+  EXPECT_TRUE(Shows(screen_, "Round 2"));
+}
+
+TEST_F(BattleScreenCombatLogTest, PagingTheLogKeepsTargetingAndBattleKeys) {
+  const int strike = HandIndexOf("Strike");
+  ASSERT_GE(strike, 0);
+  ASSERT_TRUE(Click(screen_, "Strike"));
+  ASSERT_TRUE(Shows(screen_, "Choose a target"));
+
+  ASSERT_TRUE(Shows(screen_, "Combat Log"));
+  Press(screen_, ftxui::Event::PageUp);
+  Press(screen_, ftxui::Event::PageDown);
+  Press(screen_, ftxui::Event::End);
+
+  ASSERT_TRUE(Shows(screen_, "Choose a target"));
+  Press(screen_, ftxui::Event::ArrowRight);
+  Press(screen_, ftxui::Event::Return);
+  ASSERT_EQ(plays_.size(), 1u);
+  EXPECT_EQ(plays_[0].card, strike);
+  EXPECT_EQ(plays_[0].target, 1);
+  Press(screen_, ftxui::Event::Character('e'));
+  Press(screen_, ftxui::Event::Character('b'));
+  EXPECT_EQ(end_turns_, 1);
+  EXPECT_EQ(deck_opens_, 1);
 }
