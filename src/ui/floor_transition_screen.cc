@@ -15,9 +15,9 @@
 namespace {
 
 constexpr std::array<std::string_view, 3> kFloorStories = {
-    "[Floor 1 story goes here.]",
-    "[Floor 2 story goes here.]",
-    "[Floor 3 story goes here.]",
+    "The young dragon falls, its last breath fading into smoke. Beyond its nest, a narrow passage leads further into the ruins. You stop to catch your breath, but a deeper roar echoes through the stone. Something larger is waiting ahead.",
+    "The adult dragon crashes to the ground, its wings stretched across the broken stone. You wait until the dust settles before stepping past it. Ahead stands the entrance to the Dragon King's lair. This time, nothing comes out to meet you. You will have to go in.",
+    "The Dragon King's final roar fades, and the chamber falls silent. You keep your shield raised for a moment, waiting for another attack. None comes. With the last dragon defeated, you finally lower your sword and turn toward the long road home.",
 };
 
 std::string_view StoryForFloor(int floor) {
