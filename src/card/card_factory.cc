@@ -148,8 +148,8 @@ Card CardFactory::CreateDefend() {
 }
 
 Card CardFactory::CreateLifeDrain() {
-  constexpr int kDamage = 10;
-  constexpr int kHealing = 10;
+  static constexpr int kDamage = 10;
+  static constexpr int kHealing = 10;
   Card card("Life Drain", [](int percent) {
     return "Deal " + std::to_string(kDamage) + " damage.\nHeal " +
            HealingText(kHealing, percent) + ".";
@@ -179,7 +179,7 @@ Card CardFactory::CreateHeavyStrike() {
 }
 
 Card CardFactory::CreateRecovery() {
-  constexpr int kHealing = 8;
+  static constexpr int kHealing = 8;
   Card card("Recovery", [](int percent) {
     return "Heal " + HealingText(kHealing, percent) + ".";
   }, CardRarity::kCommon, CardType::kHeal, 1, kHealing);
@@ -216,8 +216,8 @@ Card CardFactory::CreateCleave() {
 }
 
 Card CardFactory::CreateFirstAid() {
-  constexpr int kHealing = 15;
-  constexpr int kShield = 5;
+  static constexpr int kHealing = 15;
+  static constexpr int kShield = 5;
   Card card("First Aid", [](int percent) {
     return "Heal " + HealingText(kHealing, percent) + ".\nGain " +
            std::to_string(kShield) + " shield.";
@@ -228,8 +228,8 @@ Card CardFactory::CreateFirstAid() {
 }
 
 Card CardFactory::CreateHealingSpell() {
-  constexpr int kHealing = 10;
-  constexpr int kRounds = 3;
+  static constexpr int kHealing = 10;
+  static constexpr int kRounds = 3;
   Card card("Healing Spell", [](int percent) {
     return "Heal " + HealingText(kHealing, percent) + " each round for " +
            std::to_string(kRounds) + " rounds.";
@@ -239,8 +239,8 @@ Card CardFactory::CreateHealingSpell() {
 }
 
 Card CardFactory::CreateHealingPotion() {
-  constexpr int kHealing = 3;
-  constexpr int kRounds = 5;
+  static constexpr int kHealing = 3;
+  static constexpr int kRounds = 5;
   Card card("Healing Potion", [](int percent) {
     return "Heal " + HealingText(kHealing, percent) + " each round for " +
            std::to_string(kRounds) + " rounds.";
@@ -292,10 +292,10 @@ Card CardFactory::CreateEnergyPotion() {
 }
 
 Card CardFactory::CreateHalo() {
-  constexpr int kEnergy = 1;
-  constexpr int kShield = 5;
-  constexpr int kHealing = 5;
-  constexpr int kRounds = 5;
+  static constexpr int kEnergy = 1;
+  static constexpr int kShield = 5;
+  static constexpr int kHealing = 5;
+  static constexpr int kRounds = 5;
   Card card("Halo", [](int percent) {
     return "Gain " + std::to_string(kEnergy) + " AP, " +
            HealingText(kHealing, percent) + " and " + std::to_string(kShield) +
@@ -316,10 +316,10 @@ Card CardFactory::CreateHalo() {
 }
 
 Card CardFactory::CreateGoldenApple() {
-  constexpr int kShield = 10;
-  constexpr int kHealing = 10;
-  constexpr int kHealingPerRound = 5;
-  constexpr int kRounds = 3;
+  static constexpr int kShield = 10;
+  static constexpr int kHealing = 10;
+  static constexpr int kHealingPerRound = 5;
+  static constexpr int kRounds = 3;
   Card card("Golden Apple", [](int percent) {
     return "Gain " + std::to_string(kShield) + " shield and heal " +
            HealingText(kHealing, percent) + ", then heal " +
