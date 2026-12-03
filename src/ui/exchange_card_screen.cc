@@ -20,7 +20,8 @@ constexpr int kCardsPerRow = 4;
 
 ftxui::Component MakeExchangeCardScreen(const Card& card_to_add,
                                         const Deck& deck,
-                                        ExchangeCardScreenActions actions) {
+                                        ExchangeCardScreenActions actions,
+                                        int player_heal_percent) {
   auto exchange = [on_exchange = std::move(actions.on_exchange)](int index) {
     if (on_exchange) {
       on_exchange(index);
@@ -41,8 +42,9 @@ ftxui::Component MakeExchangeCardScreen(const Card& card_to_add,
          index < start + kCardsPerRow && index < static_cast<int>(cards.size());
          ++index) {
       row.push_back(DrawnButton(
-          [&deck, index](bool focused) {
-            return RenderCard(deck.GetCards()[index], index + 1, focused);
+          [&deck, index, player_heal_percent](bool focused) {
+            return RenderCard(deck.GetCards()[index], index + 1, focused,
+                              CardLayout::kStandard, player_heal_percent);
           },
           [exchange, index] { exchange(index); }));
     }
@@ -63,7 +65,8 @@ ftxui::Component MakeExchangeCardScreen(const Card& card_to_add,
         ftxui::hbox({
             ftxui::vbox({
                 ftxui::text("New card") | ftxui::bold,
-                RenderCard(card_to_add, 0, true),
+                RenderCard(card_to_add, 0, true, CardLayout::kStandard,
+                           player_heal_percent),
                 ftxui::paragraph("Your deck holds " +
                                  std::to_string(cards.size()) +
                                  " cards. Pick the one it replaces.") |

@@ -19,7 +19,8 @@ constexpr int kCardsPerRow = 4;
 }  // namespace
 
 ftxui::Component MakeInventoryScreen(const Player& player,
-                                     std::function<void()> on_back) {
+                                     std::function<void()> on_back,
+                                     int player_heal_percent) {
   auto back = [on_back = std::move(on_back)] {
     if (on_back) {
       on_back();
@@ -36,7 +37,8 @@ ftxui::Component MakeInventoryScreen(const Player& player,
       for (int index = start; index < start + kCardsPerRow &&
                               index < static_cast<int>(cards.size());
            ++index) {
-        row.push_back(RenderCard(cards[index], index + 1, false));
+        row.push_back(RenderCard(cards[index], index + 1, false,
+                                 CardLayout::kStandard, player_heal_percent));
       }
       rows.push_back(ftxui::hbox(std::move(row)));
     }
