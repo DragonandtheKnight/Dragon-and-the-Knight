@@ -140,9 +140,6 @@ ftxui::Component App::MakeCurrentScreen() {
       actions.on_new_game = [this] {
         state_machine_.Handle(GameEvent::kOpenNewGame);
       };
-      actions.on_load_game = [this] {
-        state_machine_.Handle(GameEvent::kOpenLoadGame);
-      };
       actions.on_settings = [this] {
         state_machine_.Handle(GameEvent::kOpenSettings);
       };

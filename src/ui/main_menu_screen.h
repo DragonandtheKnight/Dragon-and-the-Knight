@@ -6,7 +6,6 @@
 
 struct MainMenuActions {
   std::function<void()> on_new_game;
-  std::function<void()> on_load_game;
   std::function<void()> on_settings;
   std::function<void()> on_exit;
 };

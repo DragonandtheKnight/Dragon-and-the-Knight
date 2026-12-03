@@ -190,13 +190,9 @@ TEST_F(AppTest, NewGameShowsTheDifficultyAndBackReturns) {
   EXPECT_EQ(app_.GetGame(), nullptr);
 }
 
-TEST_F(AppTest, LoadGameSaysThereIsNoSaveAndBackReturns) {
-  ASSERT_TRUE(Click(root_, "Load Game"));
-  EXPECT_EQ(app_.GetScreen(), GameScreen::kLoadGame);
-  EXPECT_TRUE(Shows(root_, "No saved run."));
-
-  ASSERT_TRUE(Click(root_, "Back"));
+TEST_F(AppTest, MainMenuDoesNotOfferLoadGame) {
   EXPECT_EQ(app_.GetScreen(), GameScreen::kMainMenu);
+  EXPECT_FALSE(Shows(root_, "Load Game"));
 }
 
 TEST_F(AppTest, StartBeginsARunOnTheChosenDifficulty) {
