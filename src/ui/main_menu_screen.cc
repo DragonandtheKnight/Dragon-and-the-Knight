@@ -23,7 +23,6 @@ static ftxui::Component MenuButton(const std::string& label,
 ftxui::Component MakeMainMenuScreen(MainMenuActions actions) {
   ftxui::Component buttons = ftxui::Container::Vertical({
       MenuButton("New Game", std::move(actions.on_new_game)),
-      MenuButton("Load Game", std::move(actions.on_load_game)),
       MenuButton("Settings", std::move(actions.on_settings)),
       MenuButton("Exit Game", std::move(actions.on_exit)),
   });

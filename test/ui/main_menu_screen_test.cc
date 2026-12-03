@@ -20,13 +20,10 @@ struct MenuEntry {
   const char* test_name;
 };
 
-// Labels and order follow the main menu on the UI Design board. "Setting" also
-// matches "Settings".
 constexpr MenuEntry kEntries[] = {
     {"New Game", 0, "new game", "NewGame"},
-    {"Load Game", 1, "load game", "LoadGame"},
-    {"Setting", 2, "settings", "Settings"},
-    {"Exit Game", 3, "exit", "ExitGame"},
+    {"Settings", 1, "settings", "Settings"},
+    {"Exit Game", 2, "exit", "ExitGame"},
 };
 
 class MainMenuScreenTest : public testing::Test {
@@ -34,7 +31,6 @@ class MainMenuScreenTest : public testing::Test {
   MainMenuScreenTest() {
     MainMenuActions actions;
     actions.on_new_game = [this] { chosen_.push_back("new game"); };
-    actions.on_load_game = [this] { chosen_.push_back("load game"); };
     actions.on_settings = [this] { chosen_.push_back("settings"); };
     actions.on_exit = [this] { chosen_.push_back("exit"); };
     menu_ = MakeMainMenuScreen(std::move(actions));
@@ -75,8 +71,9 @@ TEST_F(MainMenuScreenTest, ShowsGameTitle) {
   EXPECT_TRUE(FindText(Draw(), "Dragon And The Knight").has_value());
 }
 
-TEST_F(MainMenuScreenTest, ListsEntriesTopToBottomInBoardOrder) {
+TEST_F(MainMenuScreenTest, ListsOnlySupportedEntriesInOrder) {
   ftxui::Screen screen = Draw();
+  EXPECT_FALSE(FindText(screen, "Load Game").has_value());
   int previous_row = -1;
   for (const MenuEntry& entry : kEntries) {
     std::optional<CellPosition> position = FindText(screen, entry.label);
