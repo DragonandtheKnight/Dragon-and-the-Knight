@@ -44,23 +44,10 @@ ftxui::Element RenderEnemyName(const std::string& name) {
   return label | ftxui::bold;
 }
 
-// A card that only ever acts on the player never needs an enemy picked, even
-// when its type says it is an attack or a special card.
-bool TargetsOnlySelf(const Card& card) {
-  const std::vector<TargetType> targets = card.GetEffectTargetTypes();
-  return !targets.empty() &&
-         std::all_of(targets.begin(), targets.end(), [](TargetType target) {
-           return target == TargetType::kSelf;
-         });
-}
-
-// Attacks and special cards act on the enemy the player picks.
-bool NeedsTarget(const Card& card) {
-  if (TargetsOnlySelf(card)) {
-    return false;
-  }
-  return card.GetType() == CardType::kAttack ||
-         card.GetType() == CardType::kSpecial;
+bool NeedsEnemyTarget(const Card& card) {
+  const auto targets = card.GetEffectTargetTypes();
+  return std::find(targets.begin(), targets.end(), TargetType::kSingleEnemy) !=
+         targets.end();
 }
 
 ftxui::Color ColorOf(CardType type) {
@@ -232,7 +219,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
           if (card.GetCost() > combat.GetCurrentAp()) {
             return;
           }
-          if (NeedsTarget(card)) {
+          if (NeedsEnemyTarget(card)) {
             state->targeting_card = index;
             for (int slot = Combat::kMaxEnemySlots - 1; slot >= 0; --slot) {
               if (combat.GetEnemy(slot)->IsAlive()) {
