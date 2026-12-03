@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -22,6 +23,10 @@ namespace {
 using card_factory_internal::CardPool;
 using card_factory_internal::CardPoolEligibility;
 using card_factory_internal::IsEligibleForPool;
+
+std::string HealingText(int amount, int percent) {
+  return std::to_string(ScaleByPercent(amount, percent)) + " HP";
+}
 
 struct CatalogEntry {
   Card (*create)();
@@ -145,8 +150,10 @@ Card CardFactory::CreateDefend() {
 Card CardFactory::CreateLifeDrain() {
   constexpr int kDamage = 10;
   constexpr int kHealing = 10;
-  Card card("Life Drain", "Deal 10 damage to one enemy, then heal 10 HP.",
-            CardRarity::kRare, CardType::kAttack, 2, kDamage);
+  Card card("Life Drain", [](int percent) {
+    return "Deal " + std::to_string(kDamage) + " damage.\nHeal " +
+           HealingText(kHealing, percent) + ".";
+  }, CardRarity::kRare, CardType::kAttack, 2, kDamage);
   card.AddEffect(
       std::make_unique<DamageEffect>(kDamage, TargetType::kSingleEnemy));
   card.AddEffect(std::make_unique<HealEffect>(kHealing, TargetType::kSelf));
@@ -173,8 +180,9 @@ Card CardFactory::CreateHeavyStrike() {
 
 Card CardFactory::CreateRecovery() {
   constexpr int kHealing = 8;
-  Card card("Recovery", "Heal yourself for 8 HP.", CardRarity::kCommon,
-            CardType::kHeal, 1, kHealing);
+  Card card("Recovery", [](int percent) {
+    return "Heal " + HealingText(kHealing, percent) + ".";
+  }, CardRarity::kCommon, CardType::kHeal, 1, kHealing);
   card.AddEffect(std::make_unique<HealEffect>(kHealing, TargetType::kSelf));
   return card;
 }
@@ -210,8 +218,10 @@ Card CardFactory::CreateCleave() {
 Card CardFactory::CreateFirstAid() {
   constexpr int kHealing = 15;
   constexpr int kShield = 5;
-  Card card("First Aid", "Heal yourself for 15 HP, then gain 5 shield.",
-            CardRarity::kRare, CardType::kHeal, 2, kHealing);
+  Card card("First Aid", [](int percent) {
+    return "Heal " + HealingText(kHealing, percent) + ".\nGain " +
+           std::to_string(kShield) + " shield.";
+  }, CardRarity::kRare, CardType::kHeal, 2, kHealing);
   card.AddEffect(std::make_unique<HealEffect>(kHealing, TargetType::kSelf));
   card.AddEffect(std::make_unique<BlockEffect>(kShield, TargetType::kSelf));
   return card;
@@ -220,8 +230,10 @@ Card CardFactory::CreateFirstAid() {
 Card CardFactory::CreateHealingSpell() {
   constexpr int kHealing = 10;
   constexpr int kRounds = 3;
-  Card card("Healing Spell", "Heal 10 HP each round for 3 rounds.",
-            CardRarity::kVeryRare, CardType::kHeal, 2, kHealing);
+  Card card("Healing Spell", [](int percent) {
+    return "Heal " + HealingText(kHealing, percent) + " each round for " +
+           std::to_string(kRounds) + " rounds.";
+  }, CardRarity::kVeryRare, CardType::kHeal, 2, kHealing);
   return MakeBuffCard(std::move(card), kRounds,
                       std::make_unique<HealEffect>(kHealing));
 }
@@ -229,8 +241,10 @@ Card CardFactory::CreateHealingSpell() {
 Card CardFactory::CreateHealingPotion() {
   constexpr int kHealing = 3;
   constexpr int kRounds = 5;
-  Card card("Healing Potion", "Heal 3 HP each round for 5 rounds.",
-            CardRarity::kCommon, CardType::kHeal, 1, kHealing);
+  Card card("Healing Potion", [](int percent) {
+    return "Heal " + HealingText(kHealing, percent) + " each round for " +
+           std::to_string(kRounds) + " rounds.";
+  }, CardRarity::kCommon, CardType::kHeal, 1, kHealing);
   return MakeBuffCard(std::move(card), kRounds,
                       std::make_unique<HealEffect>(kHealing));
 }
@@ -282,9 +296,11 @@ Card CardFactory::CreateHalo() {
   constexpr int kShield = 5;
   constexpr int kHealing = 5;
   constexpr int kRounds = 5;
-  Card card("Halo",
-            "Gain 1 AP, 5 HP and 5 shield each round for 5 rounds.",
-            CardRarity::kEpic, CardType::kSpecial, 3, kShield);
+  Card card("Halo", [](int percent) {
+    return "Gain " + std::to_string(kEnergy) + " AP, " +
+           HealingText(kHealing, percent) + " and " + std::to_string(kShield) +
+           " shield each round for " + std::to_string(kRounds) + " rounds.";
+  }, CardRarity::kEpic, CardType::kSpecial, 3, kShield);
   Card tick_card = card;
   tick_card.AddEffect(std::make_unique<AddEnergyEffect>(kEnergy));
   tick_card.AddEffect(
@@ -304,10 +320,12 @@ Card CardFactory::CreateGoldenApple() {
   constexpr int kHealing = 10;
   constexpr int kHealingPerRound = 5;
   constexpr int kRounds = 3;
-  Card card("Golden Apple",
-            "Gain 10 shield and heal 10 HP, then heal 5 HP each round for 3 "
-            "rounds.",
-            CardRarity::kVeryRare, CardType::kHeal, 2, kHealing);
+  Card card("Golden Apple", [](int percent) {
+    return "Gain " + std::to_string(kShield) + " shield and heal " +
+           HealingText(kHealing, percent) + ", then heal " +
+           HealingText(kHealingPerRound, percent) + " each round for " +
+           std::to_string(kRounds) + " rounds.";
+  }, CardRarity::kVeryRare, CardType::kHeal, 2, kHealing);
   Card tick_card = card;
   tick_card.AddEffect(
       std::make_unique<HealEffect>(kHealingPerRound, TargetType::kSelf));

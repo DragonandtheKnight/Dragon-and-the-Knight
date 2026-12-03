@@ -46,6 +46,12 @@ Card::Card(std::string name, std::string description, CardRarity rarity,
     : Card(std::move(name), std::move(description), rarity, type, cost, value,
            DefaultCardPrice(rarity)) {}
 
+Card::Card(std::string name, HealingDescription description, CardRarity rarity,
+           CardType type, int cost, int value)
+    : Card(std::move(name), description(100), rarity, type, cost, value) {
+  healing_description_ = std::move(description);
+}
+
 Card::Card(std::string name, std::string description, CardRarity rarity,
            CardType type, int cost, int value, int price)
     : name_(std::move(name)),
@@ -59,6 +65,7 @@ Card::Card(std::string name, std::string description, CardRarity rarity,
 Card::Card(const Card& other)
     : Card(other.name_, other.description_, other.rarity_, other.type_,
            other.cost_, other.value_, other.price_) {
+  healing_description_ = other.healing_description_;
   effects_.reserve(other.effects_.size());
   for (const auto& effect : other.effects_) {
     AddEffect(effect->Clone());
@@ -77,7 +84,11 @@ Card& Card::operator=(const Card& other) {
 
 std::string Card::GetName() const { return name_; }
 
-std::string Card::GetDescription() const { return description_; }
+std::string Card::GetDescription(int player_heal_percent) const {
+  return healing_description_ && player_heal_percent != 100
+             ? healing_description_(player_heal_percent)
+             : description_;
+}
 
 CardRarity Card::GetRarity() const { return rarity_; }
 

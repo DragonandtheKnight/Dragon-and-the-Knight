@@ -44,6 +44,18 @@ void ExpectDescription(const Card& card,
   }
 }
 
+TEST(HealingDescriptionTest, CopiedGoldenAppleScalesBothHealsButNotShield) {
+  const Card original = CardFactory::CreateGoldenApple();
+  const Card copy = original;
+
+  EXPECT_EQ(copy.GetDescription(85),
+            "Gain 10 shield and heal 9 HP, then heal 4 HP each round for 3 "
+            "rounds.");
+  EXPECT_EQ(copy.GetDescription(),
+            "Gain 10 shield and heal 10 HP, then heal 5 HP each round for 3 "
+            "rounds.");
+}
+
 void ExpectSelectedEnemyDamage(const Card& card, int damage) {
   Player player("Knight", 30, 42);
   Goblin selected(3, 43), other(1, 44);
