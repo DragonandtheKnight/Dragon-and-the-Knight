@@ -309,6 +309,18 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
             ? ftxui::text("No cards left. End the turn to draw.") | ftxui::dim
             : hand_row->Render();
 
+    const int current_ap = combat.GetCurrentAp();
+    const int next_ap = combat.GetNextAp();
+    const int max_energy = player.GetMaxEnergy();
+    const int total_ap = current_ap + next_ap;
+    std::string next_turn = "Next turn: " + std::to_string(current_ap) + " + " +
+                            std::to_string(next_ap) + " = " +
+                            std::to_string(std::min(total_ap, max_energy)) +
+                            " AP";
+    if (total_ap > max_energy) {
+      next_turn += " (capped at " + std::to_string(max_energy) + ")";
+    }
+
     return ftxui::vbox({
         RenderStatusBar(player, "Battle", "Floor " + std::to_string(floor)),
         ftxui::separator() | ftxui::yflex_shrink,
@@ -318,23 +330,32 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
             ftxui::vbox({
                 ftxui::hbox({
                     ftxui::text("AP   ") | ftxui::bold,
-                    RenderApDots(combat.GetCurrentAp(), player.GetMaxEnergy()),
-                    ftxui::text(" " + std::to_string(combat.GetCurrentAp()) +
-                                "/" + std::to_string(player.GetMaxEnergy())),
+                    // Let the dots give up columns before text or controls.
+                    RenderApDots(current_ap, max_energy) | ftxui::xframe |
+                        ftxui::xflex_shrink,
+                    ftxui::text(" " + std::to_string(current_ap) + "/" +
+                                std::to_string(max_energy)),
                 }),
                 ftxui::hbox({
                     ftxui::text("Next ") | ftxui::dim,
-                    RenderApDots(combat.GetNextAp(), 0),
-                    ftxui::text(" +" + std::to_string(combat.GetNextAp())) |
-                        ftxui::dim,
+                    RenderApDots(next_ap, 0) | ftxui::xframe |
+                        ftxui::xflex_shrink,
+                    ftxui::text(" +" + std::to_string(next_ap)) | ftxui::dim,
                 }),
-            }) | ftxui::vcenter,
+            }) | ftxui::vcenter |
+                ftxui::xflex_shrink,
             ftxui::filler(),
-            ftxui::text(
-                "Draw " + std::to_string(player.GetDeck().GetDrawPileSize()) +
-                "  Discard " +
-                std::to_string(player.GetDeck().GetDiscardPileSize())) |
-                ftxui::vcenter,
+            ftxui::vbox({
+                ftxui::text("Unused AP carries over (max " +
+                            std::to_string(max_energy) + ")") |
+                    ftxui::dim,
+                ftxui::text(std::move(next_turn)),
+                ftxui::text(
+                    "Draw " +
+                    std::to_string(player.GetDeck().GetDrawPileSize()) +
+                    "  Discard " +
+                    std::to_string(player.GetDeck().GetDiscardPileSize())),
+            }) | ftxui::vcenter,
             ftxui::filler(),
             button_row->Render() | ftxui::vcenter,
         }),

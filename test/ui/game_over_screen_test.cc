@@ -2,21 +2,28 @@
 
 #include <optional>
 
+#include "combat/combat.h"
+#include "enemy/empty_enemy.h"
+#include "enemy/goblin.h"
+#include "enemy/slime.h"
 #include "ftxui/component/component_base.hpp"
 #include "ftxui/component/event.hpp"
 #include "ftxui/screen/color.hpp"
 #include "ftxui/screen/screen.hpp"
 #include "gtest/gtest.h"
+#include "player/player.h"
+#include "ui/combat_log_view.h"
 #include "ui/screen_text.h"
 
 TEST(GameOverScreenTest, VictoryShowsWinAndTheRunTotals) {
   ftxui::Component screen =
-      MakeGameOverScreen(GameOutcome::kVictory, 42, 4, {});
+      MakeGameOverScreen(GameOutcome::kVictory, 42, 4, {}, {"Dragon King"});
 
   EXPECT_TRUE(Shows(screen, "You Win"));
   EXPECT_FALSE(Shows(screen, "You Lose"));
   EXPECT_TRUE(Shows(screen, "Total Gold Gain: 42"));
-  EXPECT_TRUE(Shows(screen, "Final Level: 4"));
+  EXPECT_TRUE(Shows(screen, "Reached Floor 4"));
+  EXPECT_FALSE(Shows(screen, "Defeated by"));
 }
 
 TEST(GameOverScreenTest, DefeatShowsLose) {
@@ -24,6 +31,31 @@ TEST(GameOverScreenTest, DefeatShowsLose) {
 
   EXPECT_TRUE(Shows(screen, "You Lose"));
   EXPECT_FALSE(Shows(screen, "You Win"));
+  EXPECT_FALSE(Shows(screen, "Defeated by"));
+}
+
+TEST(GameOverScreenTest, DefeatListsTheOriginalEnemiesInSlotOrder) {
+  Player player("Knight", 50, 1);
+  Goblin defeated_captain(2, 1), captain(2, 2);
+  EmptyEnemy empty(2, 0);
+  Slime slime(1, 3);
+  defeated_captain.TakeDamage(defeated_captain.GetHp());
+  ASSERT_FALSE(defeated_captain.IsAlive());
+  const Combat combat(player, {&defeated_captain, &empty, &captain, &slime});
+  const auto snapshot = CaptureCombatLogSnapshot(combat);
+  const auto screen =
+      MakeGameOverScreen(GameOutcome::kDefeat, 0, 2, {}, snapshot.enemy_names);
+
+  EXPECT_TRUE(Shows(screen, "Reached Floor 2"));
+  EXPECT_TRUE(
+      Shows(screen, "Defeated by Goblin Captain, Goblin Captain, Slime"));
+}
+
+TEST(GameOverScreenTest, DefeatNamesTheBossWithoutEmptySlots) {
+  const auto screen = MakeGameOverScreen(GameOutcome::kDefeat, 0, 3, {},
+                                         {"Dragon King", "", "", ""});
+  EXPECT_TRUE(Shows(screen, "Defeated by Dragon King"));
+  EXPECT_FALSE(Shows(screen, "Dragon King,"));
 }
 
 TEST(GameOverScreenTest, EnterOnTheButtonGoesToMainMenu) {

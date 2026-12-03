@@ -31,7 +31,9 @@ void Event::GenerateEvent() {
       break;
     case 1:
       description_ = "You find an ancient shrine.";
-      choices_ = {"Gain 10 max HP", "Gain 10 shield"};
+      choices_ = {"Gain 10 max HP",
+                  "Start your next battle with 10 extra shield (first enemy "
+                  "turn only)"};
       break;
     default:
       description_ = "You encounter a mysterious merchant.";

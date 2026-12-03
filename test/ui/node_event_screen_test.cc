@@ -3,6 +3,9 @@
 #include <utility>
 #include <vector>
 
+#include "combat/combat.h"
+#include "enemy/empty_enemy.h"
+#include "enemy/goblin.h"
 #include "ftxui/component/component_base.hpp"
 #include "ftxui/component/event.hpp"
 #include "game/rng.h"
@@ -98,4 +101,37 @@ TEST_F(NodeEventScreenTest, DiceGameShowsTheRollAndThePrize) {
   ftxui::Component screen = Make(dice);
 
   EXPECT_TRUE(Shows(screen, "roll a " + std::to_string(dice.GetLastRoll())));
+}
+
+TEST_F(NodeEventScreenTest, ShrineShieldLastsThroughTheFirstEnemyTurn) {
+  Event event(4, rng_);
+  for (int roll = 0;
+       roll < 32 && event.GetDescription() != "You find an ancient shrine.";
+       ++roll) {
+    event.Enter(player_);
+  }
+  ASSERT_EQ(event.GetDescription(), "You find an ancient shrine.");
+  NodeEventScreenActions actions;
+  actions.on_choose = [&](int index) { event.ApplyChoice(player_, index); };
+  const auto screen =
+      MakeNodeEventScreen(player_, event, 1, std::move(actions));
+
+  EXPECT_TRUE(Shows(screen,
+                    "2. Start your next battle with 10 extra shield (first "
+                    "enemy turn only)"));
+  Press(screen, ftxui::Event::Character('2'));
+  ASSERT_EQ(player_.GetShield(), 10);
+
+  Goblin goblin(1, 1);
+  EmptyEnemy empty(1, 0);
+  Combat combat(player_, {&goblin, &empty, &empty, &empty});
+  combat.StartBattle();
+  EXPECT_EQ(player_.GetShield(), 10);
+
+  // A level-one goblin uses the same three-damage attack every turn.
+  combat.EndRound();
+  EXPECT_EQ(player_.GetHp(), 50);
+  EXPECT_EQ(player_.GetShield(), 0);
+  combat.EndRound();
+  EXPECT_EQ(player_.GetHp(), 47);
 }
