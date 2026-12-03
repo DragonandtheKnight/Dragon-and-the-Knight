@@ -189,9 +189,13 @@ const CombatRules& Combat::GetRules() const { return rules_; }
 int Combat::GetRound() const { return round_number_; }
 
 int Combat::GetEnemyDamagePercent() const {
+  return GetEnemyDamagePercentForRound(round_number_);
+}
+
+int Combat::GetEnemyDamagePercentForRound(int round) const {
   int percent = rules_.enemy_damage_percent;
-  if (rules_.enrage_round > 0 && round_number_ >= rules_.enrage_round) {
-    const int rounds = round_number_ - rules_.enrage_round + 1;
+  if (rules_.enrage_round > 0 && round >= rules_.enrage_round) {
+    const int rounds = round - rules_.enrage_round + 1;
     percent += rules_.enrage_percent * rounds;
   }
   return percent;

@@ -67,6 +67,7 @@ class Combat {
   int GetRound() const;
   // Enemy damage percent this round, enrage included.
   int GetEnemyDamagePercent() const;
+  int GetEnemyDamagePercentForRound(int round) const;
 
  private:
   Buff buff_;

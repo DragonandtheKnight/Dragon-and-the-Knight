@@ -16,7 +16,9 @@
 #include "card/target_type.h"
 #include "combat/buff.h"
 #include "combat/combat.h"
+#include "combat/enemy_skill_cards.h"
 #include "enemy/enemy.h"
+#include "enemy/enemy_skill.h"
 #include "ftxui/component/component.hpp"
 #include "ftxui/component/event.hpp"
 #include "ftxui/dom/elements.hpp"
@@ -66,7 +68,17 @@ ftxui::Color ColorOf(CardType type) {
 
 // The card the enemy will play next: its name, then what it does.
 // Enemy descriptions show damage after the difficulty scales it.
-std::string IntentDescription(const Card& card, int damage_percent) {
+std::string IntentDescription(const Card& card, const Combat& combat,
+                              EnemySkill skill) {
+  if (skill == EnemySkill::kGoblinDashLv3) {
+    const Card& follow_up =
+        *GetEnemySkillCard(EnemySkill::kGoblinDashAttackLv3);
+    const int damage = ScaleByPercent(
+        follow_up.GetValue(),
+        combat.GetEnemyDamagePercentForRound(combat.GetRound() + 1));
+    return "Gain " + std::to_string(card.GetValue()) + " shield. Next: " +
+           std::to_string(damage) + " dmg.";
+  }
   const std::string description = card.GetDescription();
   const std::string word = " damage";
   const std::size_t at = description.find(word);
@@ -83,18 +95,22 @@ std::string IntentDescription(const Card& card, int damage_percent) {
   }
   const int damage = std::stoi(description.substr(first, at - first));
   return description.substr(0, first) +
-         std::to_string(ScaleByPercent(damage, damage_percent)) +
+         std::to_string(ScaleByPercent(damage,
+                                       combat.GetEnemyDamagePercent())) +
          description.substr(at);
 }
 
-ftxui::Element RenderIntent(const Card* card, int damage_percent) {
+ftxui::Element RenderIntent(const Combat& combat, int slot) {
+  const Card* card = combat.GetNextActCard(slot);
   if (card == nullptr) {
     return ftxui::text("");
   }
   return ftxui::vbox({
       ftxui::paragraph(card->GetName()) | ftxui::bold |
           ftxui::color(ColorOf(card->GetType())),
-      ftxui::paragraph(IntentDescription(*card, damage_percent)) | ftxui::dim,
+      ftxui::paragraph(IntentDescription(*card, combat,
+                                          combat.GetNextAct(slot))) |
+          ftxui::dim,
   });
 }
 
@@ -162,8 +178,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
                           ftxui::bold,
                       HpBar(enemy.GetHp(), enemy.GetMaxHp(), ftxui::Color::Red),
                       enemy.IsAlive()
-                          ? RenderIntent(combat.GetNextActCard(slot),
-                                         combat.GetEnemyDamagePercent())
+                          ? RenderIntent(combat, slot)
                           : ftxui::text("Defeated") | ftxui::dim,
                   }),
                   targeted ? ftxui::DOUBLE : ftxui::ROUNDED) |
