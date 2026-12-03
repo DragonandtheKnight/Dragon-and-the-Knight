@@ -286,12 +286,26 @@ TEST_F(PostBattleLogAppTest, LootShowsTheFinalCardDamageAndDefeat) {
 
 TEST_F(PostBattleLogAppTest, GameOverShowsTheFinalEnemyActionAndDamage) {
   ASSERT_NO_FATAL_FAILURE(StartFirstBattle());
+  std::string enemy_names;
+  const Combat& combat = *app_.GetGame()->GetCombat();
+  for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
+    const Enemy& enemy = *combat.GetEnemy(slot);
+    if (enemy.IsEmpty()) {
+      continue;
+    }
+    if (!enemy_names.empty()) {
+      enemy_names += ", ";
+    }
+    enemy_names += EnemyDisplayName(enemy.GetName());
+  }
   for (int turn = 0; turn < 80 && app_.GetScreen() == GameScreen::kBattle;
        ++turn) {
     Press(root_, ftxui::Event::Character('e'));
   }
   ASSERT_EQ(app_.GetScreen(), GameScreen::kGameOver);
   ASSERT_TRUE(Shows(root_, "You Lose"));
+  EXPECT_TRUE(Shows(root_, "Reached Floor 1"));
+  EXPECT_TRUE(Shows(root_, "Defeated by " + enemy_names));
   const auto& entries = app_.GetGame()->GetCombat()->GetLog().GetEntries();
   auto hit = entries.rbegin();
   while (hit != entries.rend() && (hit->type != CombatLogEventType::kDamage ||

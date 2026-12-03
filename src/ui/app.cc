@@ -4,7 +4,9 @@
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "ftxui/component/component.hpp"
 #include "ftxui/component/event.hpp"
@@ -283,9 +285,12 @@ ftxui::Component App::MakeCurrentScreen() {
           last_battle_log_.reset();
         }
       };
+      const std::vector<std::string> no_enemies;
+      const auto& enemy_names =
+          last_battle_log_ ? last_battle_log_->enemy_names : no_enemies;
       return WithPostBattleLog(
           MakeGameOverScreen(outcome_, game_->GetPlayer().GetTotalGoldGained(),
-                             game_->GetFloor(), std::move(back)),
+                             game_->GetFloor(), std::move(back), enemy_names),
           last_battle_log_);
     }
   }
