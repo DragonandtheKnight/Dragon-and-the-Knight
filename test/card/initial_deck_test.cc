@@ -57,11 +57,11 @@ void ExpectStarterEffect(const Card& card) {
   card.ApplyEffect(context);
 
   if (card.GetName() == "Strike") {
-    EXPECT_EQ(enemy.GetHp(), 25);
+    EXPECT_EQ(enemy.GetHp(), 22);
     EXPECT_EQ(player.GetShield(), 0);
   } else {
     ASSERT_EQ(card.GetName(), "Defend");
-    EXPECT_EQ(player.GetShield(), 5);
+    EXPECT_EQ(player.GetShield(), 10);
     EXPECT_EQ(enemy.GetHp(), 30);
   }
 }

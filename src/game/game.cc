@@ -3,16 +3,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "card/card_factory.h"
+#include "card/effect_context.h"
 #include "enemy/dragon.h"
 #include "enemy/empty_enemy.h"
+#include "enemy/enemy_type.h"
 #include "enemy/giant.h"
 #include "enemy/goblin.h"
 #include "enemy/shaman.h"
 #include "enemy/slime.h"
+#include "game/card_sampling.h"
 #include "level/combat_level.h"
 #include "level/entertainment.h"
 #include "level/event.h"
@@ -25,40 +29,28 @@ constexpr int kRestHeal = 20;
 constexpr int kEntertainmentCost = 10;
 constexpr int kBossGold = 50;
 constexpr std::size_t kShopOffers = 4;
-constexpr std::size_t kLootChoices = 3;
+constexpr std::size_t kLootChoices = 2;
 
-// Pick distinct cards from a catalog pool without changing the catalog.
-std::vector<Card> SampleCards(std::vector<Card> pool, std::size_t count,
-                              Rng& rng) {
-  rng.Shuffle(pool);
-  if (pool.size() > count) {
-    pool.erase(pool.begin() + count, pool.end());
-  }
-  return pool;
-}
-
-int MaxHpFor(Difficulty difficulty) {
-  switch (difficulty) {
-    case Difficulty::kSimple:
-      return 100;
-    case Difficulty::kNormal:
-      return 80;
-    case Difficulty::kHard:
-      return 60;
-  }
-  return 80;
-}
-
-std::unique_ptr<Enemy> MakeRegularEnemy(int kind, int level, uint32_t seed) {
-  switch (kind) {
-    case 0:
-      return std::make_unique<Slime>(level, seed);
-    case 1:
-      return std::make_unique<Goblin>(level, seed);
-    case 2:
-      return std::make_unique<Shaman>(level, seed);
+std::unique_ptr<Enemy> MakeEnemy(const EnemySpec& spec, uint32_t seed) {
+  switch (spec.type) {
+    case EnemyType::kSlime:
+    case EnemyType::kSlimeHuge:
+    case EnemyType::kSlimeKing:
+      return std::make_unique<Slime>(spec.level, seed);
+    case EnemyType::kGoblin:
+    case EnemyType::kGoblinCaptain:
+    case EnemyType::kGoblinKing:
+      return std::make_unique<Goblin>(spec.level, seed);
+    case EnemyType::kShaman:
+    case EnemyType::kShamanLeader:
+    case EnemyType::kShamanKing:
+      return std::make_unique<Shaman>(spec.level, seed);
+    case EnemyType::kGiantBaby:
+    case EnemyType::kGiant:
+    case EnemyType::kGiantKing:
+      return std::make_unique<Giant>(spec.level, seed);
     default:
-      return std::make_unique<Giant>(level, seed);
+      throw std::invalid_argument("An encounter holds a non-regular enemy");
   }
 }
 
@@ -67,7 +59,7 @@ std::unique_ptr<Enemy> MakeRegularEnemy(int kind, int level, uint32_t seed) {
 Game::Game(Difficulty difficulty, uint32_t seed)
     : difficulty_(difficulty),
       rng_(seed),
-      player_("Knight", MaxHpFor(difficulty), rng_.NextU32()) {
+      player_("Knight", SettingsFor(difficulty).max_hp, rng_.NextU32()) {
   for (const Card& card : CardFactory::CreateInitialDeck()) {
     player_.GetDeck().AddCard(card);
   }
@@ -84,13 +76,25 @@ bool Game::IsFinalFloor() const { return floor_ == kFloors; }
 
 Difficulty Game::GetDifficulty() const { return difficulty_; }
 
+DifficultySettings Game::SettingsFor(Difficulty difficulty) {
+  switch (difficulty) {
+    case Difficulty::kSimple:
+      return {100, {-1, 10, 65, 25}, false, {100, 100, 20, 5}, 5, 15, 3, 100};
+    case Difficulty::kNormal:
+      return {80, {0, 10, 50, 40}, false, {140, 85, 12, 10}, 5, 15, 3, 100};
+    case Difficulty::kHard:
+      return {60, {1, 5, 45, 50}, true, {150, 70, 10, 10}, 3, 0, 2, 50};
+  }
+  return SettingsFor(Difficulty::kNormal);
+}
+
 void Game::BuildFloor() {
   map_ = FloorMap();
   map_.GenerateMap(
       [this](int id, LevelType, bool is_final_level) {
         return MakeLevel(id, is_final_level);
       },
-      rng_);
+      rng_, floor_, SettingsFor(difficulty_).encounters);
 }
 
 // The first column is always a battle so every floor opens with one.
@@ -108,7 +112,7 @@ std::unique_ptr<Level> Game::MakeLevel(int id, bool is_final_level) {
   }
   if (roll <= 78) {
     std::vector<Card> cards =
-        SampleCards(CardFactory::GetShopPool(), kShopOffers, rng_);
+        SampleCardsByRarity(CardFactory::GetShopPool(), kShopOffers, rng_);
     std::vector<int> prices;
     prices.reserve(cards.size());
     for (const Card& card : cards) {
@@ -144,14 +148,21 @@ void Game::StartBattle(bool boss) {
   loot_granted_ = false;
   loot_gold_ = 0;
   loot_cards_.clear();
+  loot_offer_ = LootOffer{};
 
   if (boss) {
     enemies_.push_back(std::make_unique<Dragon>(floor_, rng_.NextU32()));
+    if (IsFinalFloor() && SettingsFor(difficulty_).escorted_final_boss) {
+      for (int level = 1; level < floor_; ++level) {
+        auto escort = std::make_unique<Dragon>(level, rng_.NextU32());
+        escort->SetMaxHp(escort->GetMaxHp() * kEscortHpPercent / 100);
+        enemies_.push_back(std::move(escort));
+      }
+    }
   } else {
-    const int count = rng_.UniformInt(floor_ == 1 ? 1 : 2, floor_ + 1);
-    for (int i = 0; i < count; ++i) {
-      enemies_.push_back(
-          MakeRegularEnemy(rng_.UniformInt(0, 3), floor_, rng_.NextU32()));
+    const int id = map_.GetCurrentLevel()->GetId();
+    for (const EnemySpec& spec : map_.GetEncounter(id)) {
+      enemies_.push_back(MakeEnemy(spec, rng_.NextU32()));
     }
   }
   while (static_cast<int>(enemies_.size()) < Combat::kMaxEnemySlots) {
@@ -163,6 +174,7 @@ void Game::StartBattle(bool boss) {
     slots.push_back(enemy.get());
   }
   combat_ = std::make_unique<Combat>(player_, slots);
+  combat_->SetRules(SettingsFor(difficulty_).combat);
   combat_->StartBattle();
 }
 
@@ -205,19 +217,59 @@ void Game::GrantLootIfWon() {
   loot_granted_ = true;
   loot_gold_ = boss_battle_ ? kBossGold : rng_.UniformInt(10, 20) + 5 * floor_;
   player_.GainGold(loot_gold_);
-  loot_cards_ = SampleCards(CardFactory::GetRewardPool(), kLootChoices, rng_);
+  if (boss_battle_) {
+    loot_cards_ = SampleBossLoot(rng_);
+    loot_offer_ = LootOffer{};
+    loot_offer_.picks_left = kBossLootPicks;
+  } else {
+    loot_cards_ = SampleCardsByRarity(CardFactory::GetRewardPool(),
+                                      kLootChoices, rng_);
+    loot_offer_ = BattleLootOffer(player_.GetHp(), player_.GetMaxHp(),
+                                  SettingsFor(difficulty_), max_hp_rewards_);
+  }
+}
+
+LootOffer Game::BattleLootOffer(int hp, int max_hp,
+                                const DifficultySettings& settings,
+                                int max_hp_rewards) {
+  LootOffer offer;
+  offer.picks_left = 1;
+  offer.recovery_raises_max_hp =
+      hp * 100 >= max_hp * kHealthyPercent &&
+      max_hp_rewards < settings.max_hp_rewards_per_floor;
+  offer.recovery_amount =
+      offer.recovery_raises_max_hp ? settings.loot_max_hp : settings.loot_heal;
+  offer.recovery = offer.recovery_amount > 0;
+  return offer;
 }
 
 int Game::GetLootGold() const { return loot_gold_; }
 
 const std::vector<Card>& Game::GetLootCards() const { return loot_cards_; }
 
+const LootOffer& Game::GetLootOffer() const { return loot_offer_; }
+
 bool Game::PickLootCard(int index) {
-  if (!loot_granted_ || pending_.has_value() || index < 0 ||
-      index >= static_cast<int>(loot_cards_.size())) {
+  if (!loot_granted_ || pending_.has_value() || loot_offer_.picks_left <= 0 ||
+      index < 0 || index >= static_cast<int>(loot_cards_.size())) {
     return false;
   }
-  pending_ = PendingCard{loot_cards_[index], std::nullopt};
+  pending_ = PendingCard{loot_cards_[index], std::nullopt, index};
+  return true;
+}
+
+bool Game::TakeLootRecovery() {
+  if (!loot_granted_ || pending_.has_value() || !loot_offer_.recovery) {
+    return false;
+  }
+  if (loot_offer_.recovery_raises_max_hp) {
+    player_.IncreaseMaxHp(loot_offer_.recovery_amount);
+    ++max_hp_rewards_;
+  } else {
+    player_.Heal(loot_offer_.recovery_amount);
+  }
+  loot_offer_ = LootOffer{};
+  loot_cards_.clear();
   return true;
 }
 
@@ -229,10 +281,13 @@ void Game::FinishLoot() {
   combat_.reset();
   enemies_.clear();
   loot_cards_.clear();
+  loot_offer_ = LootOffer{};
   loot_granted_ = false;
   player_.ResetShield();
   if (boss_battle_) {
-    player_.Heal(player_.GetMaxHp());
+    const int missing = player_.GetMaxHp() - player_.GetHp();
+    player_.Heal(
+        ScaleByPercent(missing, SettingsFor(difficulty_).boss_heal_percent));
   }
 }
 
@@ -251,7 +306,7 @@ bool Game::PickShopCard(int index) {
       player_.GetGold() < shop->GetPrices()[index]) {
     return false;
   }
-  pending_ = PendingCard{shop->GetCards()[index], index};
+  pending_ = PendingCard{shop->GetCards()[index], index, std::nullopt};
   return true;
 }
 
@@ -282,7 +337,12 @@ bool Game::ConfirmExchange(int deck_index) {
   } else {
     deck.RemoveCard(deck_index);
     deck.AddCard(pending_->card);
-    loot_cards_.clear();
+    loot_cards_.erase(loot_cards_.begin() + *pending_->loot_index);
+    // Taking a card closes the recovery choice.
+    loot_offer_.recovery = false;
+    if (--loot_offer_.picks_left <= 0) {
+      loot_cards_.clear();
+    }
   }
   pending_.reset();
   return true;
@@ -308,6 +368,7 @@ bool Game::NextFloor() {
     return false;
   }
   ++floor_;
+  max_hp_rewards_ = 0;
   BuildFloor();
   return true;
 }

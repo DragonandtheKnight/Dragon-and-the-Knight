@@ -16,7 +16,8 @@ HealEffect::HealEffect(int amount, TargetType target_type)
 void HealEffect::Apply(EffectContext& context) const {
   if (!UsesExplicitTargeting()) {
     if (context.player != nullptr) {
-      context.player->Heal(amount_);
+      context.player->Heal(
+          ScaleByPercent(amount_, context.player_heal_percent));
     }
     return;
   }
@@ -24,7 +25,7 @@ void HealEffect::Apply(EffectContext& context) const {
   const EffectTargets targets =
       GetLivingEffectTargets(context, GetTargetType());
   for (Player* player : targets.players) {
-    player->Heal(amount_);
+    player->Heal(ScaleByPercent(amount_, context.player_heal_percent));
   }
   for (Enemy* enemy : targets.enemies) {
     enemy->Heal(amount_);

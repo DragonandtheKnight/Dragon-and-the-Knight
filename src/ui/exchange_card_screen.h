@@ -14,4 +14,5 @@ struct ExchangeCardScreenActions {
 
 ftxui::Component MakeExchangeCardScreen(const Card& card_to_add,
                                         const Deck& deck,
-                                        ExchangeCardScreenActions actions);
+                                        ExchangeCardScreenActions actions,
+                                        int player_heal_percent = 100);

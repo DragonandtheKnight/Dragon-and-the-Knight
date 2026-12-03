@@ -9,7 +9,8 @@ DamagePlayerEffect::DamagePlayerEffect(int amount) : amount_(amount) {}
 
 void DamagePlayerEffect::Apply(EffectContext& context) const {
   if (context.player != nullptr) {
-    context.player->TakeDamage(amount_);
+    context.player->TakeDamage(
+        ScaleByPercent(amount_, context.enemy_damage_percent));
   }
 }
 

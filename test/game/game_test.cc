@@ -55,6 +55,12 @@ void WinCurrentBattle(Game& game) {
   ASSERT_EQ(game.GetBattleResult(), BattleResult::kWon);
 }
 
+// Enters the first battle and wins it with one Strike before enemies act.
+void WinFirstBattle(Game& game) {
+  ASSERT_TRUE(game.EnterLevel(game.GetMap().GetAvailablePaths().front()));
+  WinCurrentBattle(game);
+}
+
 }  // namespace
 
 TEST(GameTest, NewRunStartsAtTheStartOfFloorOne) {
@@ -107,6 +113,38 @@ TEST(GameTest, SameSeedBuildsTheSameMap) {
   }
 }
 
+TEST(GameTest, HarderDifficultyMeansHarderEncounters) {
+  const DifficultySettings simple = Game::SettingsFor(Difficulty::kSimple);
+  const DifficultySettings normal = Game::SettingsFor(Difficulty::kNormal);
+  const DifficultySettings hard = Game::SettingsFor(Difficulty::kHard);
+
+  EXPECT_LT(simple.encounters.budget_offset, normal.encounters.budget_offset);
+  EXPECT_LT(normal.encounters.budget_offset, hard.encounters.budget_offset);
+  EXPECT_LT(simple.encounters.three_weight, hard.encounters.three_weight);
+  EXPECT_FALSE(normal.escorted_final_boss);
+  EXPECT_TRUE(hard.escorted_final_boss);
+}
+
+TEST(GameTest, BattleUsesTheMapEncounter) {
+  Game game(Difficulty::kNormal, kSeed);
+  const int id = game.GetMap().GetAvailablePaths().front();
+  const auto& encounter = game.GetMap().GetEncounter(id);
+  ASSERT_FALSE(encounter.empty());
+
+  ASSERT_TRUE(game.EnterLevel(id));
+
+  const Combat& combat = *game.GetCombat();
+  for (int slot = 0; slot < Combat::kMaxEnemySlots; ++slot) {
+    const Enemy* enemy = combat.GetEnemy(slot);
+    if (slot < static_cast<int>(encounter.size())) {
+      EXPECT_EQ(enemy->GetName(), encounter[slot].type);
+      EXPECT_EQ(enemy->GetLevel(), encounter[slot].level);
+    } else {
+      EXPECT_TRUE(enemy->IsEmpty());
+    }
+  }
+}
+
 TEST(GameTest, UnreachableLevelIsRejected) {
   Game game(Difficulty::kSimple, kSeed);
 
@@ -127,13 +165,15 @@ TEST(GameTest, FirstColumnLevelStartsABattle) {
   EXPECT_EQ(game.GetPlayer().GetDeck().GetHand().size(), Combat::kHandSize);
 }
 
-TEST(GameTest, WinningOffersThreeDistinctCardsAndAllowsAnExchange) {
+TEST(GameTest, WinningOffersTwoDistinctCardsAndAllowsAnExchange) {
   Game game(Difficulty::kSimple, kSeed);
-  ASSERT_TRUE(game.EnterLevel(game.GetMap().GetAvailablePaths().front()));
-  ASSERT_NO_FATAL_FAILURE(WinCurrentBattle(game));
+  EXPECT_TRUE(game.GetLootCards().empty());
+  ASSERT_NO_FATAL_FAILURE(WinFirstBattle(game));
 
   const auto& rewards = game.GetLootCards();
-  ASSERT_EQ(rewards.size(), 3u);
+  ASSERT_EQ(rewards.size(), 2u);
+  EXPECT_EQ(game.GetLootOffer().picks_left, 1);
+  EXPECT_TRUE(game.GetLootOffer().recovery);
   std::set<std::string> names;
   for (const Card& card : rewards) {
     EXPECT_TRUE(names.insert(card.GetName()).second);
@@ -147,6 +187,76 @@ TEST(GameTest, WinningOffersThreeDistinctCardsAndAllowsAnExchange) {
   ASSERT_EQ(deck.size(), 8u);
   EXPECT_EQ(deck.back().GetName(), picked);
   EXPECT_TRUE(game.GetLootCards().empty());
+  EXPECT_FALSE(game.GetLootOffer().recovery);
+  EXPECT_FALSE(game.TakeLootRecovery());
+}
+
+TEST(GameTest, RecoveryRaisesMaxHpFromNinetyPercent) {
+  const DifficultySettings normal = Game::SettingsFor(Difficulty::kNormal);
+  const LootOffer healthy = Game::BattleLootOffer(90, 100, normal, 0);
+  EXPECT_TRUE(healthy.recovery);
+  EXPECT_TRUE(healthy.recovery_raises_max_hp);
+  EXPECT_EQ(healthy.recovery_amount, normal.loot_max_hp);
+
+  const LootOffer hurt = Game::BattleLootOffer(89, 100, normal, 0);
+  EXPECT_TRUE(hurt.recovery);
+  EXPECT_FALSE(hurt.recovery_raises_max_hp);
+  EXPECT_EQ(hurt.recovery_amount, normal.loot_heal);
+}
+
+TEST(GameTest, MaxHpRecoveryIsLimitedPerFloor) {
+  const DifficultySettings normal = Game::SettingsFor(Difficulty::kNormal);
+  const LootOffer capped = Game::BattleLootOffer(
+      100, 100, normal, normal.max_hp_rewards_per_floor);
+  EXPECT_TRUE(capped.recovery);
+  EXPECT_FALSE(capped.recovery_raises_max_hp);
+  EXPECT_EQ(capped.recovery_amount, normal.loot_heal);
+}
+
+TEST(GameTest, HardOffersNoHealAfterABattle) {
+  const DifficultySettings hard = Game::SettingsFor(Difficulty::kHard);
+  EXPECT_FALSE(Game::BattleLootOffer(50, 100, hard, 0).recovery);
+  EXPECT_FALSE(
+      Game::BattleLootOffer(100, 100, hard, hard.max_hp_rewards_per_floor)
+          .recovery);
+  const LootOffer healthy = Game::BattleLootOffer(100, 100, hard, 0);
+  EXPECT_TRUE(healthy.recovery_raises_max_hp);
+  EXPECT_EQ(healthy.recovery_amount, hard.loot_max_hp);
+}
+
+TEST(GameTest, HarderDifficultiesHitHarderAndHealLess) {
+  const DifficultySettings simple = Game::SettingsFor(Difficulty::kSimple);
+  const DifficultySettings normal = Game::SettingsFor(Difficulty::kNormal);
+  const DifficultySettings hard = Game::SettingsFor(Difficulty::kHard);
+  EXPECT_LT(simple.combat.enemy_damage_percent,
+            normal.combat.enemy_damage_percent);
+  EXPECT_LT(normal.combat.enemy_damage_percent,
+            hard.combat.enemy_damage_percent);
+  EXPECT_GE(simple.combat.player_heal_percent,
+            normal.combat.player_heal_percent);
+  EXPECT_GT(normal.combat.player_heal_percent,
+            hard.combat.player_heal_percent);
+  EXPECT_LT(hard.boss_heal_percent, 100);
+}
+
+TEST(GameTest, TakingTheRecoveryEndsTheChoice) {
+  Game game(Difficulty::kSimple, kSeed);
+  WinFirstBattle(game);
+  if (HasFatalFailure()) {
+    return;
+  }
+  // Won before enemies act, so the knight is at full HP.
+  ASSERT_TRUE(game.GetLootOffer().recovery_raises_max_hp);
+  const int max_hp = game.GetPlayer().GetMaxHp();
+
+  ASSERT_TRUE(game.TakeLootRecovery());
+
+  const int gain = Game::SettingsFor(Difficulty::kSimple).loot_max_hp;
+  EXPECT_EQ(game.GetPlayer().GetMaxHp(), max_hp + gain);
+  EXPECT_EQ(game.GetPlayer().GetHp(), max_hp + gain);
+  EXPECT_TRUE(game.GetLootCards().empty());
+  EXPECT_FALSE(game.PickLootCard(0));
+  EXPECT_FALSE(game.TakeLootRecovery());
 }
 
 TEST(GameTest, FinishingBossLootRestoresFullHealthOnEveryFloor) {

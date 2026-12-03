@@ -55,7 +55,7 @@ TEST(SkillCardTableTest, SlimeSlapLv1DamagesThePlayer) {
 
   combat.EndRound();
 
-  EXPECT_EQ(player.GetHp(), 97);
+  EXPECT_EQ(player.GetHp(), 98);
 }
 
 // Every living slot casts its own skill, so four slimes deal four slaps.
@@ -73,10 +73,10 @@ TEST(SkillCardTableTest, EverySlimeSlotCastsItsOwnSkill) {
 
   combat.EndRound();
 
-  EXPECT_EQ(player.GetHp(), 88);
+  EXPECT_EQ(player.GetHp(), 92);
 }
 
-// The level 2 slime slaps for 5 while it is at full health.
+// The level 2 slime slaps for 3 while it is at full health.
 TEST(SkillCardTableTest, SlimeSlapLv2DamagesThePlayer) {
   Player player("Knight", kPlayerMaxHp, kSeed);
   Slime slime(2, kSeed);
@@ -89,10 +89,10 @@ TEST(SkillCardTableTest, SlimeSlapLv2DamagesThePlayer) {
 
   combat.EndRound();
 
-  EXPECT_EQ(player.GetHp(), 95);
+  EXPECT_EQ(player.GetHp(), 97);
 }
 
-// The level 3 slime slaps for 8 while it is at full health.
+// The level 3 slime slaps for 5 while it is at full health.
 TEST(SkillCardTableTest, SlimeSlapLv3DamagesThePlayer) {
   Player player("Knight", kPlayerMaxHp, kSeed);
   Slime slime(3, kSeed);
@@ -105,10 +105,10 @@ TEST(SkillCardTableTest, SlimeSlapLv3DamagesThePlayer) {
 
   combat.EndRound();
 
-  EXPECT_EQ(player.GetHp(), 92);
+  EXPECT_EQ(player.GetHp(), 95);
 }
 
-// A level 1 goblin always hits for 5.
+// A level 1 goblin always hits for 3.
 TEST(SkillCardTableTest, GoblinHitLv1DamagesThePlayer) {
   Player player("Knight", kPlayerMaxHp, kSeed);
   Goblin goblin(1, kSeed);
@@ -121,10 +121,10 @@ TEST(SkillCardTableTest, GoblinHitLv1DamagesThePlayer) {
 
   combat.EndRound();
 
-  EXPECT_EQ(player.GetHp(), 95);
+  EXPECT_EQ(player.GetHp(), 97);
 }
 
-// A damaged level 2 slime either slaps for 5 or heals itself for 8, so one
+// A damaged level 2 slime either slaps for 3 or heals itself for 8, so one
 // round always ends in one of exactly two states. Both outcomes have to show
 // up, so the test walks over many seeds instead of pinning one roll: the rolls
 // of uniform_int_distribution are not the same on every platform.
@@ -145,7 +145,7 @@ TEST(SkillCardTableTest, SlimeLv2SlapsOrHealsForEight) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 95 && slime.GetHp() == 20) {
+    if (player.GetHp() == 97 && slime.GetHp() == 20) {
       ++slap_seen;
     } else if (player.GetHp() == kPlayerMaxHp && slime.GetHp() == 28) {
       ++heal_seen;
@@ -158,7 +158,7 @@ TEST(SkillCardTableTest, SlimeLv2SlapsOrHealsForEight) {
   EXPECT_GT(heal_seen, 0);
 }
 
-// The level 3 slime slaps for 8 or heals itself for 12.
+// The level 3 slime slaps for 5 or heals itself for 12.
 TEST(SkillCardTableTest, SlimeLv3SlapsOrHealsForTwelve) {
   int slap_seen = 0;
   int heal_seen = 0;
@@ -176,7 +176,7 @@ TEST(SkillCardTableTest, SlimeLv3SlapsOrHealsForTwelve) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 92 && slime.GetHp() == 20) {
+    if (player.GetHp() == 95 && slime.GetHp() == 20) {
       ++slap_seen;
     } else if (player.GetHp() == kPlayerMaxHp && slime.GetHp() == 32) {
       ++heal_seen;
@@ -189,7 +189,7 @@ TEST(SkillCardTableTest, SlimeLv3SlapsOrHealsForTwelve) {
   EXPECT_GT(heal_seen, 0);
 }
 
-// The level 2 goblin hits for 8 or hard slams for 12.
+// The level 2 goblin hits for 5 or hard slams for 7.
 TEST(SkillCardTableTest, GoblinLv2HitsForEightOrHardSlamsForTwelve) {
   int hit_seen = 0;
   int slam_seen = 0;
@@ -206,9 +206,9 @@ TEST(SkillCardTableTest, GoblinLv2HitsForEightOrHardSlamsForTwelve) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 92) {
+    if (player.GetHp() == 95) {
       ++hit_seen;
-    } else if (player.GetHp() == 88) {
+    } else if (player.GetHp() == 93) {
       ++slam_seen;
     } else {
       ++unexpected;
@@ -219,7 +219,7 @@ TEST(SkillCardTableTest, GoblinLv2HitsForEightOrHardSlamsForTwelve) {
   EXPECT_GT(slam_seen, 0);
 }
 
-// The level 3 goblin hits for 12, hard slams for 18, or dashes behind a 15
+// The level 3 goblin hits for 7, hard slams for 11, or dashes behind a 15
 // shield instead of attacking at all.
 TEST(SkillCardTableTest, GoblinLv3HitsHardSlamsOrDashesBehindAShield) {
   int hit_seen = 0;
@@ -238,9 +238,9 @@ TEST(SkillCardTableTest, GoblinLv3HitsHardSlamsOrDashesBehindAShield) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 88) {
+    if (player.GetHp() == 93) {
       ++hit_seen;
-    } else if (player.GetHp() == 82) {
+    } else if (player.GetHp() == 89) {
       ++slam_seen;
     } else if (player.GetHp() == kPlayerMaxHp && goblin.GetShield() == 15) {
       ++dash_seen;
@@ -254,7 +254,7 @@ TEST(SkillCardTableTest, GoblinLv3HitsHardSlamsOrDashesBehindAShield) {
   EXPECT_GT(dash_seen, 0);
 }
 
-// The level 1 shaman either curses the player for 5 or heals every enemy for
+// The level 1 shaman either curses the player for 3 or heals every enemy for
 // 10% of its own max health. A shaman already hurt by 10 shows both outcomes.
 TEST(SkillCardTableTest, ShamanLv1CursesOrHealsEveryEnemy) {
   int curse_seen = 0;
@@ -273,7 +273,7 @@ TEST(SkillCardTableTest, ShamanLv1CursesOrHealsEveryEnemy) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 95 && shaman.GetHp() == 30) {
+    if (player.GetHp() == 97 && shaman.GetHp() == 30) {
       ++curse_seen;
     } else if (player.GetHp() == kPlayerMaxHp && shaman.GetHp() == 34) {
       ++heal_seen;
@@ -286,7 +286,7 @@ TEST(SkillCardTableTest, ShamanLv1CursesOrHealsEveryEnemy) {
   EXPECT_GT(heal_seen, 0);
 }
 
-// The level 2 shaman curses for 8, heals every enemy for 15% of its max
+// The level 2 shaman curses for 5, heals every enemy for 15% of its max
 // health, or gives the healthiest enemy a 12 shield.
 TEST(SkillCardTableTest, ShamanLv2CursesHealsOrShieldsTheHealthiestEnemy) {
   int curse_seen = 0;
@@ -306,7 +306,7 @@ TEST(SkillCardTableTest, ShamanLv2CursesHealsOrShieldsTheHealthiestEnemy) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 92 && shaman.GetHp() == 45) {
+    if (player.GetHp() == 95 && shaman.GetHp() == 45) {
       ++curse_seen;
     } else if (player.GetHp() == kPlayerMaxHp && shaman.GetHp() == 53) {
       ++heal_seen;
@@ -323,7 +323,7 @@ TEST(SkillCardTableTest, ShamanLv2CursesHealsOrShieldsTheHealthiestEnemy) {
   EXPECT_GT(shield_seen, 0);
 }
 
-// At half health or below the level 3 shaman always heals itself for 20
+// At half health or below the level 3 shaman always heals itself for 10
 // instead of rolling, so this one is deterministic.
 TEST(SkillCardTableTest, ShamanLv3HealsItselfBelowHalfHealth) {
   Player player("Knight", kPlayerMaxHp, kSeed);
@@ -339,10 +339,10 @@ TEST(SkillCardTableTest, ShamanLv3HealsItselfBelowHalfHealth) {
   combat.EndRound();
 
   EXPECT_EQ(player.GetHp(), kPlayerMaxHp);
-  EXPECT_EQ(shaman.GetHp(), 55);
+  EXPECT_EQ(shaman.GetHp(), 45);
 }
 
-// Above half health the level 3 shaman curses for 12, heals every enemy for
+// Above half health the level 3 shaman curses for 7, heals every enemy for
 // 20% of its max health, or gives the healthiest enemy a 16 shield.
 TEST(SkillCardTableTest, ShamanLv3CursesHealsOrShieldsTheHealthiestEnemy) {
   int curse_seen = 0;
@@ -362,7 +362,7 @@ TEST(SkillCardTableTest, ShamanLv3CursesHealsOrShieldsTheHealthiestEnemy) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 88 && shaman.GetHp() == 60) {
+    if (player.GetHp() == 93 && shaman.GetHp() == 60) {
       ++curse_seen;
     } else if (player.GetHp() == kPlayerMaxHp && shaman.GetHp() == 70) {
       ++heal_seen;
@@ -393,7 +393,7 @@ TEST(SkillCardTableTest, ShamanShieldSkillsAreTypedAsDefense) {
   EXPECT_EQ(lv3->GetValue(), 16);
 }
 
-// The level 1 giant either slams the player for 8 or raises a 12 shield.
+// The level 1 giant either slams the player for 5 or raises a 12 shield.
 TEST(SkillCardTableTest, GiantLv1SlamsOrDefends) {
   int slam_seen = 0;
   int defend_seen = 0;
@@ -410,7 +410,7 @@ TEST(SkillCardTableTest, GiantLv1SlamsOrDefends) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 92 && giant.GetShield() == 0) {
+    if (player.GetHp() == 95 && giant.GetShield() == 0) {
       ++slam_seen;
     } else if (player.GetHp() == kPlayerMaxHp && giant.GetShield() == 12) {
       ++defend_seen;
@@ -423,7 +423,7 @@ TEST(SkillCardTableTest, GiantLv1SlamsOrDefends) {
   EXPECT_GT(defend_seen, 0);
 }
 
-// The level 2 giant slams for 12, raises a 16 shield, or lands a charge for 16.
+// The level 2 giant slams for 7, raises a 16 shield, or lands a charge for 10.
 TEST(SkillCardTableTest, GiantLv2SlamsDefendsOrCharges) {
   int slam_seen = 0;
   int defend_seen = 0;
@@ -441,11 +441,11 @@ TEST(SkillCardTableTest, GiantLv2SlamsDefendsOrCharges) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 88) {
+    if (player.GetHp() == 93) {
       ++slam_seen;
     } else if (player.GetHp() == kPlayerMaxHp && giant.GetShield() == 16) {
       ++defend_seen;
-    } else if (player.GetHp() == 84) {
+    } else if (player.GetHp() == 90) {
       ++charge_seen;
     } else {
       ++unexpected;
@@ -457,7 +457,7 @@ TEST(SkillCardTableTest, GiantLv2SlamsDefendsOrCharges) {
   EXPECT_GT(charge_seen, 0);
 }
 
-// The level 3 giant slams for 16, raises a 20 shield, or spends the whole
+// The level 3 giant slams for 10, raises a 20 shield, or spends the whole
 // round charging and deals no damage at all.
 TEST(SkillCardTableTest, GiantLv3SlamsDefendsOrSuperCharges) {
   int slam_seen = 0;
@@ -476,7 +476,7 @@ TEST(SkillCardTableTest, GiantLv3SlamsDefendsOrSuperCharges) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 84) {
+    if (player.GetHp() == 90) {
       ++slam_seen;
     } else if (player.GetHp() == kPlayerMaxHp && giant.GetShield() == 20) {
       ++defend_seen;
@@ -492,8 +492,8 @@ TEST(SkillCardTableTest, GiantLv3SlamsDefendsOrSuperCharges) {
   EXPECT_GT(charge_seen, 0);
 }
 
-// The charge costs the giant a turn, and the blow that follows deals 34.
-TEST(SkillCardTableTest, GiantSuperChargeHitsForThirtyFour) {
+// The charge costs the giant a turn, and the blow that follows deals 20.
+TEST(SkillCardTableTest, GiantSuperChargeHitsForTwenty) {
   bool hit_seen = false;
   for (std::uint32_t seed = 1; seed <= kSeedCount && !hit_seen; ++seed) {
     Player player("Knight", 1000, seed);
@@ -509,7 +509,7 @@ TEST(SkillCardTableTest, GiantSuperChargeHitsForThirtyFour) {
       if (combat.GetNextAct(0) == EnemySkill::kGiantSuperChargeHitLv3) {
         int before = player.GetHp();
         combat.EndRound();
-        EXPECT_EQ(before - player.GetHp(), 34);
+        EXPECT_EQ(before - player.GetHp(), 20);
         hit_seen = true;
         break;
       }
@@ -519,7 +519,7 @@ TEST(SkillCardTableTest, GiantSuperChargeHitsForThirtyFour) {
   EXPECT_TRUE(hit_seen);
 }
 
-// The level 1 dragon either claws for 10 or breathes for 14.
+// The level 1 dragon either claws for 6 or breathes for 8.
 TEST(SkillCardTableTest, DragonLv1ClawsOrBreathes) {
   int claw_seen = 0;
   int breath_seen = 0;
@@ -536,9 +536,9 @@ TEST(SkillCardTableTest, DragonLv1ClawsOrBreathes) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 90) {
+    if (player.GetHp() == 94) {
       ++claw_seen;
-    } else if (player.GetHp() == 86) {
+    } else if (player.GetHp() == 92) {
       ++breath_seen;
     } else {
       ++unexpected;
@@ -549,7 +549,7 @@ TEST(SkillCardTableTest, DragonLv1ClawsOrBreathes) {
   EXPECT_GT(breath_seen, 0);
 }
 
-// At full health the level 2 dragon claws for 14, breathes for 18, or flies up
+// At full health the level 2 dragon claws for 8, breathes for 11, or flies up
 // behind a 999 shield instead of attacking.
 TEST(SkillCardTableTest, DragonLv2ClawsBreathesOrFlies) {
   int claw_seen = 0;
@@ -568,9 +568,9 @@ TEST(SkillCardTableTest, DragonLv2ClawsBreathesOrFlies) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 86 && dragon.GetShield() == 0) {
+    if (player.GetHp() == 92 && dragon.GetShield() == 0) {
       ++claw_seen;
-    } else if (player.GetHp() == 82 && dragon.GetShield() == 0) {
+    } else if (player.GetHp() == 89 && dragon.GetShield() == 0) {
       ++breath_seen;
     } else if (player.GetHp() == kPlayerMaxHp && dragon.GetShield() == 999) {
       ++fly_seen;
@@ -584,8 +584,8 @@ TEST(SkillCardTableTest, DragonLv2ClawsBreathesOrFlies) {
   EXPECT_GT(fly_seen, 0);
 }
 
-// The dive that follows a flight deals 25 to the level 2 dragon's target.
-TEST(SkillCardTableTest, DragonLv2DropSlamHitsForTwentyFive) {
+// The dive that follows a flight deals 15 to the level 2 dragon's target.
+TEST(SkillCardTableTest, DragonLv2DropSlamHitsForFifteen) {
   bool hit_seen = false;
   for (std::uint32_t seed = 1; seed <= kSeedCount && !hit_seen; ++seed) {
     Player player("Knight", 1000, seed);
@@ -601,7 +601,7 @@ TEST(SkillCardTableTest, DragonLv2DropSlamHitsForTwentyFive) {
       if (combat.GetNextAct(0) == EnemySkill::kDragonDropSlamLv2) {
         int before = player.GetHp();
         combat.EndRound();
-        EXPECT_EQ(before - player.GetHp(), 25);
+        EXPECT_EQ(before - player.GetHp(), 15);
         hit_seen = true;
         break;
       }
@@ -611,7 +611,7 @@ TEST(SkillCardTableTest, DragonLv2DropSlamHitsForTwentyFive) {
   EXPECT_TRUE(hit_seen);
 }
 
-// At full health the level 3 dragon claws for 18, breathes for 24, or flies up
+// At full health the level 3 dragon claws for 11, breathes for 14, or flies up
 // behind a 999 shield instead of attacking.
 TEST(SkillCardTableTest, DragonLv3ClawsBreathesOrFlies) {
   int claw_seen = 0;
@@ -630,9 +630,9 @@ TEST(SkillCardTableTest, DragonLv3ClawsBreathesOrFlies) {
 
     combat.EndRound();
 
-    if (player.GetHp() == 82 && dragon.GetShield() == 0) {
+    if (player.GetHp() == 89 && dragon.GetShield() == 0) {
       ++claw_seen;
-    } else if (player.GetHp() == 76 && dragon.GetShield() == 0) {
+    } else if (player.GetHp() == 86 && dragon.GetShield() == 0) {
       ++breath_seen;
     } else if (player.GetHp() == kPlayerMaxHp && dragon.GetShield() == 999) {
       ++fly_seen;
@@ -646,8 +646,8 @@ TEST(SkillCardTableTest, DragonLv3ClawsBreathesOrFlies) {
   EXPECT_GT(fly_seen, 0);
 }
 
-// The dive that follows a flight deals 35 to the level 3 dragon's target.
-TEST(SkillCardTableTest, DragonLv3DropSlamHitsForThirtyFive) {
+// The dive that follows a flight deals 21 to the level 3 dragon's target.
+TEST(SkillCardTableTest, DragonLv3DropSlamHitsForTwentyOne) {
   bool hit_seen = false;
   for (std::uint32_t seed = 1; seed <= kSeedCount && !hit_seen; ++seed) {
     Player player("Knight", 1000, seed);
@@ -663,7 +663,7 @@ TEST(SkillCardTableTest, DragonLv3DropSlamHitsForThirtyFive) {
       if (combat.GetNextAct(0) == EnemySkill::kDragonDropSlamLv3) {
         int before = player.GetHp();
         combat.EndRound();
-        EXPECT_EQ(before - player.GetHp(), 35);
+        EXPECT_EQ(before - player.GetHp(), 21);
         hit_seen = true;
         break;
       }

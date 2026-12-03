@@ -137,6 +137,8 @@ add_library(level_map STATIC
     src/level/combat_level.cc
     src/level/combat_level.h
 
+    src/map/encounter_generator.cc
+    src/map/encounter_generator.h
     src/map/floor_map.cc
     src/map/floor_map.h
 )
@@ -183,12 +185,15 @@ endif()
 add_library(dragon_knight_run STATIC)
 target_sources(dragon_knight_run
     PRIVATE
+        src/game/card_sampling.cc
         src/game/game.cc
     PUBLIC
     FILE_SET HEADERS
     BASE_DIRS src
     FILES
+        src/game/card_sampling.h
         src/game/game.h
+        src/game/loot_offer.h
 )
 target_link_libraries(dragon_knight_run
     PUBLIC
@@ -385,6 +390,7 @@ gtest_discover_tests(
 # Level and map tests
 add_executable(level_map_tests
     test/map/floor_map_test.cc
+    test/map/floor_map_encounter_test.cc
 )
 target_link_libraries(level_map_tests PRIVATE
     level_map
@@ -455,6 +461,7 @@ gtest_discover_tests(
 
 # Run tests
 add_executable(game_run_tests
+    test/game/card_sampling_test.cc
     test/game/game_test.cc
 )
 target_link_libraries(game_run_tests PRIVATE

@@ -1,5 +1,8 @@
 #include "ui/battle_screen.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <string>
@@ -9,9 +12,13 @@
 #include "card/card.h"
 #include "card/card_type.h"
 #include "card/deck.h"
+#include "card/effect_context.h"
+#include "card/target_type.h"
 #include "combat/buff.h"
 #include "combat/combat.h"
+#include "combat/enemy_skill_cards.h"
 #include "enemy/enemy.h"
+#include "enemy/enemy_skill.h"
 #include "ftxui/component/component.hpp"
 #include "ftxui/component/event.hpp"
 #include "ftxui/dom/elements.hpp"
@@ -26,8 +33,21 @@ constexpr int kEnemyWidth = 15;
 constexpr int kPlayerWidth = 18;
 constexpr int kNoCard = -1;
 
+// A card that only ever acts on the player never needs an enemy picked, even
+// when its type says it is an attack or a special card.
+bool TargetsOnlySelf(const Card& card) {
+  const std::vector<TargetType> targets = card.GetEffectTargetTypes();
+  return !targets.empty() &&
+         std::all_of(targets.begin(), targets.end(), [](TargetType target) {
+           return target == TargetType::kSelf;
+         });
+}
+
 // Attacks and special cards act on the enemy the player picks.
 bool NeedsTarget(const Card& card) {
+  if (TargetsOnlySelf(card)) {
+    return false;
+  }
   return card.GetType() == CardType::kAttack ||
          card.GetType() == CardType::kSpecial;
 }
@@ -47,14 +67,50 @@ ftxui::Color ColorOf(CardType type) {
 }
 
 // The card the enemy will play next: its name, then what it does.
-ftxui::Element RenderIntent(const Card* card) {
+// Enemy descriptions show damage after the difficulty scales it.
+std::string IntentDescription(const Card& card, const Combat& combat,
+                              EnemySkill skill) {
+  if (skill == EnemySkill::kGoblinDashLv3) {
+    const Card& follow_up =
+        *GetEnemySkillCard(EnemySkill::kGoblinDashAttackLv3);
+    const int damage = ScaleByPercent(
+        follow_up.GetValue(),
+        combat.GetEnemyDamagePercentForRound(combat.GetRound() + 1));
+    return "Gain " + std::to_string(card.GetValue()) + " shield. Next: " +
+           std::to_string(damage) + " dmg.";
+  }
+  const std::string description = card.GetDescription();
+  const std::string word = " damage";
+  const std::size_t at = description.find(word);
+  if (at == std::string::npos) {
+    return description;
+  }
+  std::size_t first = at;
+  while (first > 0 && std::isdigit(static_cast<unsigned char>(
+                          description[first - 1])) != 0) {
+    --first;
+  }
+  if (first == at) {
+    return description;
+  }
+  const int damage = std::stoi(description.substr(first, at - first));
+  return description.substr(0, first) +
+         std::to_string(ScaleByPercent(damage,
+                                       combat.GetEnemyDamagePercent())) +
+         description.substr(at);
+}
+
+ftxui::Element RenderIntent(const Combat& combat, int slot) {
+  const Card* card = combat.GetNextActCard(slot);
   if (card == nullptr) {
     return ftxui::text("");
   }
   return ftxui::vbox({
       ftxui::paragraph(card->GetName()) | ftxui::bold |
           ftxui::color(ColorOf(card->GetType())),
-      ftxui::paragraph(card->GetDescription()) | ftxui::dim,
+      ftxui::paragraph(IntentDescription(*card, combat,
+                                          combat.GetNextAct(slot))) |
+          ftxui::dim,
   });
 }
 
@@ -122,7 +178,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
                           ftxui::bold,
                       HpBar(enemy.GetHp(), enemy.GetMaxHp(), ftxui::Color::Red),
                       enemy.IsAlive()
-                          ? RenderIntent(combat.GetNextActCard(slot))
+                          ? RenderIntent(combat, slot)
                           : ftxui::text("Defeated") | ftxui::dim,
                   }),
                   targeted ? ftxui::DOUBLE : ftxui::ROUNDED) |
@@ -157,7 +213,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
           const Card& card = (*hand)[index];
           ftxui::Element box = RenderCard(
               card, index + 1, focused || state->targeting_card == index,
-              CardLayout::kBattle);
+              CardLayout::kBattle, combat.GetRules().player_heal_percent);
           return card.GetCost() <= combat.GetCurrentAp() ? box
                                                          : box | ftxui::dim;
         },

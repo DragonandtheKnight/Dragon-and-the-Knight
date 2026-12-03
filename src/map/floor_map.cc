@@ -11,6 +11,7 @@
 #include "game/rng.h"
 #include "level/level.h"
 #include "level/level_type.h"
+#include "map/encounter_generator.h"
 
 using PathList = std::vector<std::vector<int>>;
 
@@ -50,9 +51,18 @@ int FloorMap::ColumnOf(int id) { return (id - 1) / kRows; }
 int FloorMap::RowOf(int id) { return (id - 1) % kRows; }
 
 void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng) {
+  GenerateMap(make_level, rng, kMinFloor);
+}
+
+void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng,
+                           int floor, const EncounterSettings& settings) {
   if (!make_level) {
     throw std::invalid_argument("The level factory is empty");
   }
+  if (floor < kMinFloor || floor > kMaxFloor) {
+    throw std::invalid_argument("The floor is out of range");
+  }
+  const EncounterGenerator generator(settings);
 
   std::vector<int> order;
   for (int id = GridId(1, 0); id < kBossId; ++id) {
@@ -162,7 +172,19 @@ void FloorMap::GenerateMap(const LevelFactory& make_level, Rng& rng) {
     new_levels[id] = std::move(level);
   }
 
+  // Encounters come last so a seed gives the same layout as it did before.
+  std::vector<std::vector<EnemySpec>> new_encounters(kBossId + 1);
+  for (int id = GridId(0, 0); id < kBossId; ++id) {
+    const Level* level = new_levels[id].get();
+    if (level == nullptr || level->GetType() != LevelType::kCombat ||
+        level->IsFinalLevel()) {
+      continue;
+    }
+    new_encounters[id] = generator.Generate(floor, ColumnOf(id), rng);
+  }
+
   levels_ = std::move(new_levels);
+  encounters_ = std::move(new_encounters);
   extra_paths_ = std::move(new_extra_paths);
   vertical_paths_ = std::move(new_vertical_paths);
   visited_.assign(kBossId + 1, false);
@@ -241,6 +263,13 @@ bool FloorMap::IsVerticalPath(int from, int to) const {
                               : std::make_pair(to, from);
   return std::find(vertical_paths_.begin(), vertical_paths_.end(), pair) !=
          vertical_paths_.end();
+}
+
+const std::vector<EnemySpec>& FloorMap::GetEncounter(int id) const {
+  if (id < 0 || id >= static_cast<int>(encounters_.size())) {
+    throw std::out_of_range("The level id is not on the map");
+  }
+  return encounters_[id];
 }
 
 bool FloorMap::IsVisited(int id) const {

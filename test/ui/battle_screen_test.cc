@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "card/card.h"
+#include "card/card_factory.h"
 #include "combat/combat.h"
 #include "enemy/empty_enemy.h"
 #include "enemy/enemy.h"
@@ -289,6 +290,56 @@ TEST_F(BattleScreenTest, TargetPromptReplacesTheKeyHints) {
   EXPECT_FALSE(Shows(screen_, "e end turn"));
 }
 
+TEST(BattleScreenLayoutTest, DashPreviewMatchesTheNextRoundsDamage) {
+  for (const int enrage_round : {12, 2}) {
+    const int damage = enrage_round == 12 ? 18 : 20;
+    bool found_dash = false;
+    for (uint32_t seed = 1; seed < 200; ++seed) {
+      Player player("Knight", 80, 3);
+      Goblin goblin(3, seed);
+      EmptyEnemy a(3, 0), b(3, 0), c(3, 0);
+      Combat combat(player, {&goblin, &a, &b, &c});
+      combat.SetRules({140, 85, enrage_round, 10});
+      combat.StartBattle();
+      if (combat.GetNextAct(0) != EnemySkill::kGoblinDashLv3) {
+        continue;
+      }
+      const auto screen = MakeBattleScreen(player, combat, 3, {});
+      const std::string preview = PlainText(Draw(screen));
+      EXPECT_NE(preview.find(std::to_string(damage) + "dmg"),
+                std::string::npos) << preview;
+      combat.EndRound();
+      ASSERT_EQ(combat.GetNextAct(0), EnemySkill::kGoblinDashAttackLv3);
+      ASSERT_EQ(player.GetHp(), 80);
+      combat.EndRound();
+      EXPECT_EQ(player.GetHp(), 80 - damage);
+      found_dash = true;
+      break;
+    }
+    EXPECT_TRUE(found_dash);
+  }
+}
+
+TEST(BattleScreenLayoutTest, LifeDrainShowsHealingForTheCurrentDifficulty) {
+  for (const int percent : {100, 85, 70}) {
+    Player player("Knight", 80, 3);
+    player.TakeDamage(20);
+    player.GetDeck().AddCard(CardFactory::CreateLifeDrain());
+    Goblin goblin(1, 1);
+    EmptyEnemy a(1, 0), b(1, 0), c(1, 0);
+    Combat combat(player, {&goblin, &a, &b, &c});
+    combat.SetRules({140, percent});
+    combat.StartBattle();
+    const int healing = percent == 100 ? 10 : percent == 85 ? 9 : 7;
+    const auto screen = MakeBattleScreen(player, combat, 1, {});
+    const std::string rendered = PlainText(Draw(screen));
+    EXPECT_NE(rendered.find("Heal" + std::to_string(healing) + "HP"),
+              std::string::npos) << rendered;
+    ASSERT_TRUE(combat.UseCard(0, 0));
+    EXPECT_EQ(player.GetHp(), 60 + healing);
+  }
+}
+
 // A level 3 goblin's dash has the longest intent text. Four of them must fit
 // with the hand and the key hints on one screen.
 TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
@@ -341,6 +392,61 @@ TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
   FAIL() << "No seed gave a level 3 goblin a dash";
 }
 
+// Halo only ever acts on the player, so it must not ask for an enemy even
+// though it is a special card.
+TEST(BattleScreenSelfOnlyTest, SelfOnlySpecialCardIsPlayedAtOnce) {
+  Player player("Knight", 50, 3);
+  for (int i = 0; i < 5; ++i) {
+    player.GetDeck().AddCard(CardFactory::CreateHalo());
+  }
+  Goblin goblin(1, 1);
+  EmptyEnemy a(1, 0);
+  EmptyEnemy b(1, 0);
+  EmptyEnemy c(1, 0);
+  Combat combat(player, {&goblin, &a, &b, &c});
+  combat.StartBattle();
+  std::vector<Play> plays;
+  BattleScreenActions actions;
+  actions.on_play_card = [&plays](int card, int target) {
+    plays.push_back({card, target});
+  };
+  actions.on_end_turn = [] {};
+  actions.on_open_deck = [] {};
+  ftxui::Component screen =
+      MakeBattleScreen(player, combat, 1, std::move(actions));
+
+  ASSERT_TRUE(Click(screen, "Halo"));
+  ASSERT_EQ(plays.size(), 1u);
+  EXPECT_EQ(plays[0].target, -1);
+}
+
+// An all enemy card still gets the picker, even though no target is used.
+TEST(BattleScreenSelfOnlyTest, AllEnemyCardsStillAskForATarget) {
+  Player player("Knight", 50, 3);
+  for (int i = 0; i < 5; ++i) {
+    player.GetDeck().AddCard(CardFactory::CreateWhirlwind());
+  }
+  Goblin goblin(1, 1);
+  EmptyEnemy a(1, 0);
+  EmptyEnemy b(1, 0);
+  EmptyEnemy c(1, 0);
+  Combat combat(player, {&goblin, &a, &b, &c});
+  combat.StartBattle();
+  std::vector<Play> plays;
+  BattleScreenActions actions;
+  actions.on_play_card = [&plays](int card, int target) {
+    plays.push_back({card, target});
+  };
+  actions.on_end_turn = [] {};
+  actions.on_open_deck = [] {};
+  ftxui::Component screen =
+      MakeBattleScreen(player, combat, 1, std::move(actions));
+
+  ASSERT_TRUE(Click(screen, "Whirlwind"));
+  EXPECT_TRUE(plays.empty());
+  EXPECT_TRUE(Shows(screen, "Choose a target"));
+}
+
 TEST_F(BattleScreenCombatLogTest, ShowsLiveLogBelowTheBattleHints) {
   const auto screen = Draw(screen_);
   const auto log = FindText(screen, "Combat Log");
@@ -359,7 +465,7 @@ TEST_F(BattleScreenCombatLogTest, ShowsLiveLogBelowTheBattleHints) {
   for (int page = 0; page < 7; ++page) {
     Press(screen_, ftxui::Event::PageUp);
     saw_enemy_damage =
-        saw_enemy_damage || Shows(screen_, "Goblin #1 -> Player: -5 HP");
+        saw_enemy_damage || Shows(screen_, "Goblin #1 -> Player: -3 HP");
   }
   EXPECT_TRUE(saw_enemy_damage);
   EXPECT_TRUE(Shows(screen_, "Round 1"));

@@ -3,6 +3,11 @@
 #include <functional>
 #include <vector>
 
+// Scales amount by percent, rounding to the nearest whole point.
+inline int ScaleByPercent(int amount, int percent) {
+  return (amount * percent + 50) / 100;
+}
+
 class Player;
 class Enemy;
 class Deck;
@@ -24,6 +29,11 @@ struct EffectContext {
   Enemy* target_enemy = nullptr;
   std::vector<Player*> player_targets;
   std::vector<Enemy*> enemy_targets;
+
+  // Difficulty scaling, set by Combat. Enemy attacks on the player and heals
+  // on the player are multiplied by these percentages.
+  int enemy_damage_percent = 100;
+  int player_heal_percent = 100;
 
   using EffectCallback = std::function<void(const EffectContext&)>;
   EffectCallback before_effect;

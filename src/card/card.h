@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,7 +17,12 @@ struct EffectContext;
 
 class Card {
  public:
+  using HealingDescription = std::function<std::string(int)>;
+
   Card(std::string name, std::string description, CardRarity rarity,
+       CardType type, int cost, int value);
+  // The formatter receives the player's healing percent (100 for base text).
+  Card(std::string name, HealingDescription description, CardRarity rarity,
        CardType type, int cost, int value);
   Card(std::string name, std::string description, CardRarity rarity,
        CardType type, int cost, int value, int price);
@@ -27,7 +33,7 @@ class Card {
   ~Card() = default;
 
   std::string GetName() const;
-  std::string GetDescription() const;
+  std::string GetDescription(int player_heal_percent = 100) const;
   CardRarity GetRarity() const;
   int GetCost() const;
   int GetPrice() const;
@@ -51,6 +57,7 @@ class Card {
  private:
   std::string name_;
   std::string description_;
+  HealingDescription healing_description_;
   CardRarity rarity_;
   CardType type_;
   int cost_;

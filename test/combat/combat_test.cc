@@ -13,6 +13,8 @@
 #include "card/card_type.h"
 #include "card/deck.h"
 #include "card/effect_context.h"
+#include "card/heal_effect.h"
+#include "combat/skill_cards/damage_player_effect.h"
 #include "enemy/empty_enemy.h"
 #include "enemy/enemy_skill.h"
 #include "enemy/goblin.h"
@@ -308,7 +310,7 @@ TEST(CombatStartBattleTest, NextActCardDescribesTheIntent) {
   const Card* card = combat.GetNextActCard(0);
   ASSERT_NE(card, nullptr);
   EXPECT_EQ(card->GetName(), "Goblin hit");
-  EXPECT_EQ(card->GetDescription(), "Deals 5 damage to the player.");
+  EXPECT_EQ(card->GetDescription(), "Deals 3 damage to the player.");
   EXPECT_EQ(combat.GetNextActCard(1), nullptr);
 }
 
@@ -842,4 +844,48 @@ TEST(CombatResolveOneSkillTest, SurvivesAMissingSkillCard) {
 TEST(CombatConstantsTest, ConstantsAreUsableByReference) {
   EXPECT_EQ(std::max(Combat::kHandSize, Combat::kMaxEnemySlots), 5);
   EXPECT_EQ(std::max(Combat::kDefaultApPerTurn, 1), 3);
+}
+
+TEST(CombatRulesTest, EnemyDamageIsScaledByThePercent) {
+  Player player("Knight", 50, 3);
+  EffectContext context;
+  context.player = &player;
+  context.enemy_damage_percent = 150;
+
+  DamagePlayerEffect(10).Apply(context);
+
+  EXPECT_EQ(player.GetHp(), 35);
+}
+
+TEST(CombatRulesTest, HealsOnThePlayerAreScaledByThePercent) {
+  Player player("Knight", 50, 3);
+  player.TakeDamage(30);
+  EffectContext context;
+  context.player = &player;
+  context.player_heal_percent = 50;
+
+  HealEffect(10).Apply(context);
+
+  EXPECT_EQ(player.GetHp(), 25);
+}
+
+TEST(CombatRulesTest, EnrageRaisesEnemyDamageEachRoundFromItsRound) {
+  Player player("Knight", 500, 3);
+  FillDeck(player, 10);
+  EmptyEnemy a(1, 0);
+  EmptyEnemy b(1, 0);
+  EmptyEnemy c(1, 0);
+  Goblin goblin(1, 1);
+  Combat combat(player, {&goblin, &a, &b, &c});
+  combat.SetRules({120, 100, 3, 10});
+  combat.StartBattle();
+
+  EXPECT_EQ(combat.GetEnemyDamagePercent(), 120);
+  combat.EndRound();
+  EXPECT_EQ(combat.GetEnemyDamagePercent(), 120);
+  combat.EndRound();
+  EXPECT_EQ(combat.GetRound(), 3);
+  EXPECT_EQ(combat.GetEnemyDamagePercent(), 130);
+  combat.EndRound();
+  EXPECT_EQ(combat.GetEnemyDamagePercent(), 140);
 }

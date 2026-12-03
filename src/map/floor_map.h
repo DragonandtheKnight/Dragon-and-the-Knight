@@ -8,6 +8,7 @@
 #include "game/rng.h"
 #include "level/level.h"
 #include "level/level_type.h"
+#include "map/encounter_generator.h"
 
 class FloorMap {
  public:
@@ -24,8 +25,16 @@ class FloorMap {
   static constexpr int kMaxVerticalPaths = 3;
   static constexpr int kStartId = 0;
   static constexpr int kBossId = kRows * kColumns + 1;
+  static constexpr int kMinFloor = 1;
+  static constexpr int kMaxFloor = EncounterGenerator::kMaxLevel;
 
+  // Builds the layout and the encounters of floor 1.
   void GenerateMap(const LevelFactory& make_level, Rng& rng);
+  // Builds the layout, then the encounter of every ordinary combat level.
+  // Throws std::invalid_argument unless floor is from kMinFloor to kMaxFloor.
+  // If it throws, the map keeps what it had before the call.
+  void GenerateMap(const LevelFactory& make_level, Rng& rng, int floor,
+                   const EncounterSettings& settings = {});
   void DisplayPaths() const;
   std::vector<int> GetAvailablePaths() const;
   bool MoveTo(int id);
@@ -36,6 +45,9 @@ class FloorMap {
   bool IsExtraPath(int from, int to) const;
   bool IsVerticalPath(int from, int to) const;
   bool IsVisited(int id) const;
+  // The enemies of level id in battle order. Empty for a level that is not an
+  // ordinary combat level. Throws std::out_of_range if id is not on the map.
+  const std::vector<EnemySpec>& GetEncounter(int id) const;
 
   static int GridId(int column, int row);
   static int ColumnOf(int id);
@@ -46,5 +58,7 @@ class FloorMap {
   std::vector<std::pair<int, int>> extra_paths_;
   std::vector<std::pair<int, int>> vertical_paths_;
   std::vector<bool> visited_;
+  std::vector<std::vector<EnemySpec>> encounters_ =
+      std::vector<std::vector<EnemySpec>>(kBossId + 1);
   int current_level_id_ = kStartId;
 };
