@@ -52,7 +52,8 @@ std::string Prompt(const std::vector<Card>& cards, const LootOffer& offer) {
 ftxui::Component MakeLootScreen(int gold_reward,
                                 const std::vector<Card>& card_choices,
                                 const LootOffer& offer,
-                                LootScreenActions actions) {
+                                LootScreenActions actions,
+                                int player_heal_percent) {
   auto take = [on_take = std::move(actions.on_take_card)](int index) {
     if (on_take) {
       on_take(index);
@@ -77,12 +78,13 @@ ftxui::Component MakeLootScreen(int gold_reward,
   ftxui::Components row;
   for (int index = 0; index < kMaxChoices; ++index) {
     ftxui::Component button = DrawnButton(
-        [&card_choices, index](bool focused) {
+        [&card_choices, index, player_heal_percent](bool focused) {
           const bool wide =
               static_cast<int>(card_choices.size()) <= kWideCards;
           return RenderCard(
               card_choices[index], index + 1, focused,
-              wide ? CardLayout::kOffers : CardLayout::kStandard);
+              wide ? CardLayout::kOffers : CardLayout::kStandard,
+              player_heal_percent);
         },
         [take, index] { take(index); });
     row.push_back(ftxui::Maybe(button, [&card_choices, index] {

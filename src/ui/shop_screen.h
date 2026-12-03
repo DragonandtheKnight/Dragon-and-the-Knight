@@ -15,4 +15,5 @@ struct ShopScreenActions {
 };
 
 ftxui::Component MakeShopScreen(const Player& player, const Shop& shop,
-                                int floor, ShopScreenActions actions);
+                                int floor, ShopScreenActions actions,
+                                int player_heal_percent = 100);

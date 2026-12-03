@@ -16,7 +16,8 @@
 #include "ui/widgets.h"
 
 ftxui::Component MakeShopScreen(const Player& player, const Shop& shop,
-                                int floor, ShopScreenActions actions) {
+                                int floor, ShopScreenActions actions,
+                                int player_heal_percent) {
   auto buy = [on_buy = std::move(actions.on_buy_card)](int index) {
     if (on_buy) {
       on_buy(index);
@@ -42,12 +43,12 @@ ftxui::Component MakeShopScreen(const Player& player, const Shop& shop,
   for (int index = 0; index < static_cast<int>(shop.GetCards().size());
        ++index) {
     offers.push_back(DrawnButton(
-        [&player, &shop, index](bool focused) {
+        [&player, &shop, index, player_heal_percent](bool focused) {
           const int price = shop.GetPrices()[index];
           const bool affordable = player.GetGold() >= price;
           ftxui::Element offer = ftxui::vbox({
               RenderCard(shop.GetCards()[index], index + 1, focused,
-                         CardLayout::kOffers),
+                         CardLayout::kOffers, player_heal_percent),
               ftxui::text(std::to_string(price) + " gold") | ftxui::hcenter |
                   ftxui::color(affordable ? ftxui::Color::Yellow
                                           : ftxui::Color::GrayDark),

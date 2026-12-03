@@ -20,4 +20,5 @@ struct LootScreenActions {
 ftxui::Component MakeLootScreen(int gold_reward,
                                 const std::vector<Card>& card_choices,
                                 const LootOffer& offer,
-                                LootScreenActions actions);
+                                LootScreenActions actions,
+                                int player_heal_percent = 100);
