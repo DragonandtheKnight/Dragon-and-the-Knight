@@ -17,7 +17,8 @@ constexpr int kSellReward = 5;
 Shop::Shop(int id, std::vector<Card> cards, std::vector<int> prices)
     : Level(id, LevelType::kShop, false),
       card_list_(std::move(cards)),
-      prices_(std::move(prices)) {
+      prices_(std::move(prices)),
+      sold_(card_list_.size(), false) {
   if (card_list_.size() != prices_.size()) {
     throw std::invalid_argument("Shop cards and prices must match");
   }
@@ -38,17 +39,22 @@ const std::vector<int>& Shop::GetPrices() const { return prices_; }
 
 void Shop::DisplayCards() const {
   for (std::size_t i = 0; i < card_list_.size(); ++i) {
-    std::cout << i << ": " << card_list_[i].GetName() << " - " << prices_[i]
-              << " gold\n";
+    std::cout << i << ": " << card_list_[i].GetName() << " - ";
+    if (sold_[i]) {
+      std::cout << "Sold out\n";
+    } else {
+      std::cout << prices_[i] << " gold\n";
+    }
   }
 }
 
-bool Shop::IsValidShopIndex(int index) const {
-  return index >= 0 && static_cast<std::size_t>(index) < card_list_.size();
+bool Shop::IsOfferAvailable(int index) const {
+  return index >= 0 && static_cast<std::size_t>(index) < sold_.size() &&
+         !sold_[index];
 }
 
 bool Shop::Buy(Player& player, int index) {
-  if (!IsValidShopIndex(index) ||
+  if (!IsOfferAvailable(index) ||
       player.GetDeck().GetCards().size() >= kDeckLimit ||
       player.GetGold() < prices_[index]) {
     return false;
@@ -59,11 +65,12 @@ bool Shop::Buy(Player& player, int index) {
     return false;
   }
   player.GetDeck().AddCard(selected);
+  sold_[index] = true;
   return true;
 }
 
 bool Shop::ConfirmExchange(Player& player, int shop_index, int deck_index) {
-  if (!IsValidShopIndex(shop_index) || deck_index < 0 ||
+  if (!IsOfferAvailable(shop_index) || deck_index < 0 ||
       player.GetDeck().GetCards().size() != kDeckLimit ||
       static_cast<std::size_t>(deck_index) >= kDeckLimit ||
       player.GetGold() < prices_[shop_index]) {
@@ -77,6 +84,7 @@ bool Shop::ConfirmExchange(Player& player, int shop_index, int deck_index) {
   }
   player.GetDeck().RemoveCard(deck_index);
   player.GetDeck().AddCard(selected);
+  sold_[shop_index] = true;
   return true;
 }
 

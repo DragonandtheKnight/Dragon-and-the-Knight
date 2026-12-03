@@ -45,17 +45,25 @@ ftxui::Component MakeShopScreen(const Player& player, const Shop& shop,
     offers.push_back(DrawnButton(
         [&player, &shop, index, player_heal_percent](bool focused) {
           const int price = shop.GetPrices()[index];
-          const bool affordable = player.GetGold() >= price;
+          const bool available = shop.IsOfferAvailable(index);
+          const bool affordable = available && player.GetGold() >= price;
           ftxui::Element offer = ftxui::vbox({
-              RenderCard(shop.GetCards()[index], index + 1, focused,
-                         CardLayout::kOffers, player_heal_percent),
-              ftxui::text(std::to_string(price) + " gold") | ftxui::hcenter |
+              RenderCard(shop.GetCards()[index], index + 1,
+                         available && focused, CardLayout::kOffers,
+                         player_heal_percent),
+              ftxui::text(available ? std::to_string(price) + " gold"
+                                    : "Sold out") |
+                  ftxui::hcenter |
                   ftxui::color(affordable ? ftxui::Color::Yellow
                                           : ftxui::Color::GrayDark),
           });
           return affordable ? offer : offer | ftxui::dim;
         },
-        [buy, index] { buy(index); }));
+        [&shop, buy, index] {
+          if (shop.IsOfferAvailable(index)) {
+            buy(index);
+          }
+        }));
   }
   ftxui::Component offer_row = ftxui::Container::Horizontal(offers);
   ftxui::Component heal_button =
