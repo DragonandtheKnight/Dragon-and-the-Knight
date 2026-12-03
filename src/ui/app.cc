@@ -134,6 +134,8 @@ void App::FinishRun(GameOutcome outcome) {
 }
 
 ftxui::Component App::MakeCurrentScreen() {
+  const int heal_percent =
+      Game::SettingsFor(difficulty_).combat.player_heal_percent;
   switch (state_machine_.GetScreen()) {
     case GameScreen::kMainMenu: {
       MainMenuActions actions;
@@ -221,8 +223,8 @@ ftxui::Component App::MakeCurrentScreen() {
       };
       return WithPostBattleLog(
           MakeLootScreen(game_->GetLootGold(), game_->GetLootCards(),
-                         game_->GetLootOffer(),
-                         std::move(actions)),
+                         game_->GetLootOffer(), std::move(actions),
+                         heal_percent),
           last_battle_log_);
     }
 
@@ -239,7 +241,7 @@ ftxui::Component App::MakeCurrentScreen() {
       };
       return MakeExchangeCardScreen(*game_->GetPendingCard(),
                                     game_->GetPlayer().GetDeck(),
-                                    std::move(actions));
+                                    std::move(actions), heal_percent);
     }
 
     case GameScreen::kShop: {
@@ -257,13 +259,14 @@ ftxui::Component App::MakeCurrentScreen() {
         state_machine_.Handle(GameEvent::kOpenBackpack);
       };
       return MakeShopScreen(game_->GetPlayer(), *game_->GetShop(),
-                            game_->GetFloor(), std::move(actions));
+                            game_->GetFloor(), std::move(actions),
+                            heal_percent);
     }
 
     case GameScreen::kInventory:
-      return MakeInventoryScreen(game_->GetPlayer(), [this] {
-        state_machine_.Handle(GameEvent::kBack);
-      });
+      return MakeInventoryScreen(
+          game_->GetPlayer(),
+          [this] { state_machine_.Handle(GameEvent::kBack); }, heal_percent);
 
     case GameScreen::kFloorTransition:
       return MakeFloorTransitionScreen(
