@@ -141,7 +141,7 @@ ftxui::Element RenderStatusBar(const Player& player,
 }
 
 ftxui::Element RenderCard(const Card& card, int number, bool selected,
-                         CardLayout layout) {
+                         CardLayout layout, int player_heal_percent) {
   // Keep five cards side by side in battle. Offer screens have up to four.
   const int width = layout == CardLayout::kOffers ? kOfferWidth : kCardWidth;
   const int height =
@@ -164,7 +164,8 @@ ftxui::Element RenderCard(const Card& card, int number, bool selected,
           ftxui::color(ColorOf(card.GetType())),
       // Only the description is flexible. The frame keeps any overflow
       // out of the fixed rarity row.
-      ftxui::paragraph(card.GetDescription()) | ftxui::yframe | ftxui::yflex,
+      ftxui::paragraph(card.GetDescription(player_heal_percent)) |
+          ftxui::yframe | ftxui::yflex,
       ftxui::text(rarity.name) | ftxui::color(rarity.color),
   });
   return ColoredWindow(std::move(title), std::move(body),

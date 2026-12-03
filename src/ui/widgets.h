@@ -26,7 +26,8 @@ enum class CardLayout { kStandard, kBattle, kOffers };
 
 // The cost is drawn as AP dots in the border and the rarity on the last line.
 ftxui::Element RenderCard(const Card& card, int number, bool selected,
-                         CardLayout layout = CardLayout::kStandard);
+                         CardLayout layout = CardLayout::kStandard,
+                         int player_heal_percent = 100);
 
 // An offer shaped like an offer card that is not a card, such as a battle's
 // recovery. label takes the place of the rarity.
