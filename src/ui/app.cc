@@ -273,7 +273,8 @@ ftxui::Component App::MakeCurrentScreen() {
             } else if (game_->NextFloor()) {
               state_machine_.Handle(GameEvent::kNextFloor);
             }
-          });
+          },
+          Game::SettingsFor(game_->GetDifficulty()).boss_heal_percent);
 
     case GameScreen::kGameOver: {
       auto back = [this] {

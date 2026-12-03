@@ -28,6 +28,13 @@ enum class CardLayout { kStandard, kBattle, kOffers };
 ftxui::Element RenderCard(const Card& card, int number, bool selected,
                          CardLayout layout = CardLayout::kStandard);
 
+// An offer shaped like an offer card that is not a card, such as a battle's
+// recovery. label takes the place of the rarity.
+ftxui::Element RenderOfferTile(const std::string& name,
+                               const std::string& description,
+                               const std::string& label, int number,
+                               bool selected);
+
 // A filled dot for each of filled action points, then a hollow dot for each
 // point up to total.
 ftxui::Element RenderApDots(int filled, int total);

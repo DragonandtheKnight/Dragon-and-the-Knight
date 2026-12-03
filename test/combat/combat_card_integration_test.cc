@@ -321,7 +321,7 @@ TEST_F(CombatCardLoggingTest, StrikeLogsActualHpLost) {
 
   const auto entries = EffectEntries();
   ASSERT_EQ(entries.size(), 1u);
-  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Strike", 5,
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Strike", 8,
                      CombatLogTarget::kEnemy, 0);
 }
 
@@ -333,21 +333,21 @@ TEST_F(CombatCardLoggingTest, PartiallyBlockedStrikeLogsHpAndShieldLost) {
 
   const auto entries = EffectEntries();
   ASSERT_EQ(entries.size(), 2u);
-  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Strike", 3,
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Strike", 6,
                      CombatLogTarget::kEnemy, 0);
   ExpectLoggedChange(entries[1], CombatLogEventType::kShieldLost, "Strike", 2,
                      CombatLogTarget::kEnemy, 0);
 }
 
 TEST_F(CombatCardLoggingTest, FullyBlockedStrikeLogsOnlyShieldLost) {
-  first_.AddShield(7);
+  first_.AddShield(10);
   StartWithCard(CardFactory::CreateStrike());
 
   ASSERT_TRUE(combat_.UseCard(0, 0));
 
   const auto entries = EffectEntries();
   ASSERT_EQ(entries.size(), 1u);
-  ExpectLoggedChange(entries[0], CombatLogEventType::kShieldLost, "Strike", 5,
+  ExpectLoggedChange(entries[0], CombatLogEventType::kShieldLost, "Strike", 8,
                      CombatLogTarget::kEnemy, 0);
 }
 
@@ -373,8 +373,8 @@ TEST_F(CombatCardLoggingTest, DefendLogsActualShieldGained) {
 
   const auto entries = EffectEntries();
   ASSERT_EQ(entries.size(), 1u);
-  ExpectLoggedChange(entries[0], CombatLogEventType::kShieldGained, "Defend", 5,
-                     CombatLogTarget::kPlayer);
+  ExpectLoggedChange(entries[0], CombatLogEventType::kShieldGained, "Defend",
+                     10, CombatLogTarget::kPlayer);
 }
 
 TEST_F(CombatCardLoggingTest, LifeDrainLogsEffectsInExecutionOrder) {
@@ -385,9 +385,9 @@ TEST_F(CombatCardLoggingTest, LifeDrainLogsEffectsInExecutionOrder) {
 
   const auto entries = EffectEntries();
   ASSERT_EQ(entries.size(), 2u);
-  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Life Drain", 5,
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Life Drain", 10,
                      CombatLogTarget::kEnemy, 0);
-  ExpectLoggedChange(entries[1], CombatLogEventType::kHeal, "Life Drain", 2,
+  ExpectLoggedChange(entries[1], CombatLogEventType::kHeal, "Life Drain", 10,
                      CombatLogTarget::kPlayer);
 }
 
@@ -398,9 +398,9 @@ TEST_F(CombatCardLoggingTest, WhirlwindLogsEachOccupiedEnemySlot) {
 
   const auto entries = EffectEntries();
   ASSERT_EQ(entries.size(), 2u);
-  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Whirlwind", 3,
+  ExpectLoggedChange(entries[0], CombatLogEventType::kDamage, "Whirlwind", 5,
                      CombatLogTarget::kEnemy, 0);
-  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Whirlwind", 3,
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Whirlwind", 5,
                      CombatLogTarget::kEnemy, 3);
 }
 
@@ -420,7 +420,7 @@ TEST_F(CombatCardLoggingTest, LethalStrikeLogsActualDamageAndDefeatOnce) {
                      CombatLogTarget::kEnemy, 0);
   ExpectLoggedChange(entries[1], CombatLogEventType::kEnemyDefeated, "Strike",
                      0, CombatLogTarget::kEnemy, 0);
-  ExpectLoggedChange(entries[2], CombatLogEventType::kDamage, "Strike", 5,
+  ExpectLoggedChange(entries[2], CombatLogEventType::kDamage, "Strike", 8,
                      CombatLogTarget::kEnemy, 3);
 }
 
@@ -457,10 +457,10 @@ TEST_F(CombatPlayerActionLoggingTest, LogsCardPlayedBeforeAllLifeDrainEffects) {
   ASSERT_EQ(entries.size(), 3u);
   ExpectLoggedAction(entries[0], CombatLogEventType::kCardPlayed, "Life Drain",
                      CombatLogSource::kPlayer);
-  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Life Drain", 5,
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Life Drain", 10,
                      CombatLogTarget::kEnemy, 0);
   ExpectLoggedSource(entries[1], CombatLogSource::kPlayer);
-  ExpectLoggedChange(entries[2], CombatLogEventType::kHeal, "Life Drain", 2,
+  ExpectLoggedChange(entries[2], CombatLogEventType::kHeal, "Life Drain", 10,
                      CombatLogTarget::kPlayer);
   ExpectLoggedSource(entries[2], CombatLogSource::kPlayer);
 }
@@ -507,12 +507,12 @@ TEST(CombatEnemyActionLoggingTest, GoblinAttackLogsActualHpAndShieldLost) {
 
   combat.EndRound();
 
-  EXPECT_EQ(player.GetHp(), 97);
+  EXPECT_EQ(player.GetHp(), 99);
   const auto entries = EntriesWithoutRoundMarkers(combat);
   ASSERT_EQ(entries.size(), 3u);
   ExpectLoggedAction(entries[0], CombatLogEventType::kEnemyAction, "Goblin hit",
                      CombatLogSource::kEnemy, 2);
-  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Goblin hit", 3,
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Goblin hit", 1,
                      CombatLogTarget::kPlayer);
   ExpectLoggedSource(entries[1], CombatLogSource::kEnemy, 2);
   ExpectLoggedChange(entries[2], CombatLogEventType::kShieldLost, "Goblin hit",
@@ -551,13 +551,13 @@ TEST(CombatEnemyActionLoggingTest, LogsEnemiesInOrderAndCreditsHealToCaster) {
 
   combat.EndRound();
 
-  EXPECT_EQ(player.GetHp(), 95);
+  EXPECT_EQ(player.GetHp(), 97);
   EXPECT_EQ(goblin.GetHp(), goblin.GetMaxHp());
   const auto entries = EntriesWithoutRoundMarkers(combat);
   ASSERT_EQ(entries.size(), 4u);
   ExpectLoggedAction(entries[0], CombatLogEventType::kEnemyAction, "Goblin hit",
                      CombatLogSource::kEnemy, 0);
-  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Goblin hit", 5,
+  ExpectLoggedChange(entries[1], CombatLogEventType::kDamage, "Goblin hit", 3,
                      CombatLogTarget::kPlayer);
   ExpectLoggedSource(entries[1], CombatLogSource::kEnemy, 0);
   ExpectLoggedAction(entries[2], CombatLogEventType::kEnemyAction,

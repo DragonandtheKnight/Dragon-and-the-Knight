@@ -138,23 +138,68 @@ TEST_F(LootScreenTest, NoRecoveryUnlessOffered) {
   EXPECT_EQ(recoveries_, 0);
 }
 
-TEST_F(LootScreenTest, MaxHpRecoveryByButtonAndKey) {
+TEST_F(LootScreenTest, MaxHpRecoveryIsTheThirdCard) {
+  cards_ = {Named("Axe"), Named("Bow")};
   offer_.recovery = true;
   offer_.recovery_raises_max_hp = true;
   offer_.recovery_amount = 5;
 
   EXPECT_TRUE(Shows(screen_, "Take one card or the recovery, or skip."));
-  ASSERT_TRUE(Click(screen_, "+5 Max HP"));
+  EXPECT_TRUE(Shows(screen_, "Vitality"));
+  EXPECT_TRUE(Shows(screen_, "Reward"));
+  ASSERT_TRUE(Click(screen_, "Vitality"));
   Press(screen_, ftxui::Event::Character('r'));
   EXPECT_EQ(recoveries_, 2);
   EXPECT_TRUE(taken_.empty());
 }
 
-TEST_F(LootScreenTest, HealRecoveryShowsTheAmount) {
+TEST_F(LootScreenTest, ArrowsReachTheRecoveryAfterTheCards) {
+  cards_ = {Named("Axe"), Named("Bow")};
   offer_.recovery = true;
   offer_.recovery_amount = 15;
 
-  EXPECT_TRUE(Shows(screen_, "Heal 15 HP"));
+  Press(screen_, ftxui::Event::ArrowRight);
+  Press(screen_, ftxui::Event::ArrowRight);
+  Press(screen_, ftxui::Event::Return);
+
+  EXPECT_EQ(recoveries_, 1);
+  EXPECT_TRUE(taken_.empty());
+}
+
+TEST_F(LootScreenTest, HealRecoveryShowsTheAmount) {
+  cards_ = {Named("Axe"), Named("Bow")};
+  offer_.recovery = true;
+  offer_.recovery_amount = 15;
+
+  EXPECT_TRUE(Shows(screen_, "Recovery"));
+  // Paragraph words are drawn apart, so look for them one at a time.
+  EXPECT_TRUE(Shows(screen_, "Heal"));
+  EXPECT_TRUE(Shows(screen_, "15"));
+  EXPECT_FALSE(Shows(screen_, "Vitality"));
+}
+
+TEST_F(LootScreenTest, RecoveryCardFitsBesideTwoCards) {
+  cards_ = {
+      Card("Continued Damage",
+           "Deal 3 damage to all enemies each round for 4 rounds.",
+           CardRarity::kRare, CardType::kAttack, 1, 3),
+      Card("Golden Apple",
+           "Gain 10 shield and heal 10 HP, then heal 5 HP each round for 3 "
+           "rounds.",
+           CardRarity::kVeryRare, CardType::kHeal, 2, 10),
+  };
+  offer_.recovery = true;
+  offer_.recovery_raises_max_hp = true;
+  offer_.recovery_amount = 5;
+
+  const ftxui::Screen screen = Draw(screen_);
+  SCOPED_TRACE(PlainText(screen));
+  const auto first = FindText(screen, "Continued Damage");
+  const auto tile = FindText(screen, "Vitality");
+  ASSERT_TRUE(first.has_value());
+  ASSERT_TRUE(tile.has_value());
+  EXPECT_EQ(first->y, tile->y);
+  EXPECT_TRUE(FindText(screen, "Reward").has_value());
 }
 
 TEST_F(LootScreenTest, BossLootShowsFiveCardsAndThePicksLeft) {
@@ -166,6 +211,12 @@ TEST_F(LootScreenTest, BossLootShowsFiveCardsAndThePicksLeft) {
   for (const Card& card : cards_) {
     EXPECT_TRUE(Shows(screen_, card.GetName())) << card.GetName();
   }
+  // One row keeps room for the buttons below in a 24 row terminal.
+  const ftxui::Screen screen = Draw(screen_);
+  const auto first = FindText(screen, "Axe");
+  const auto last = FindText(screen, "Edge");
+  ASSERT_TRUE(first.has_value() && last.has_value());
+  EXPECT_EQ(first->y, last->y);
   ASSERT_TRUE(Click(screen_, "Edge"));
   ASSERT_EQ(taken_.size(), 1u);
   EXPECT_EQ(taken_[0], 4);

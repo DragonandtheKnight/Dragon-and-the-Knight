@@ -20,10 +20,12 @@ struct CellPosition {
 
 // Searches cell by cell because Screen::ToString() mixes style escape codes
 // into the text. Supports ASCII text only, where each character fills one cell.
+// The search starts at row first_y.
 inline std::optional<CellPosition> FindText(const ftxui::Screen& screen,
-                                            const std::string& text) {
+                                            const std::string& text,
+                                            int first_y = 0) {
   const int length = static_cast<int>(text.size());
-  for (int y = 0; y < screen.dimy(); ++y) {
+  for (int y = first_y; y < screen.dimy(); ++y) {
     for (int x = 0; x + length <= screen.dimx(); ++x) {
       bool matches = true;
       for (int i = 0; i < length && matches; ++i) {

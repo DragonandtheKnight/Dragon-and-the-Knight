@@ -327,33 +327,33 @@ TEST(BuffCardsTest, HaloGrantsEnergyShieldAndHealingForFiveRounds) {
 
 TEST_F(CombatBuffLoggingTest, LogsAdditionAndTriggersHealingInTheNextRound) {
   player_.TakeDamage(30);
-  StartWithCard(CardFactory::CreateContinuedHealing());
+  StartWithCard(CardFactory::CreateHealingPotion());
   ASSERT_TRUE(combat_.UseCard(0, -1));
   EXPECT_EQ(player_.GetHp(), 70);
-  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Continued Healing"), 4);
+  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Healing Potion"), 5);
 
   combat_.EndRound();
 
   EXPECT_EQ(player_.GetHp(), 73);
-  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Continued Healing"), 3);
+  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Healing Potion"), 4);
   ASSERT_EQ(Entries().size(), 6u);
   EXPECT_EQ(Entries()[0].type, CombatLogEventType::kRoundStarted);
   EXPECT_EQ(Entries()[1].type, CombatLogEventType::kCardPlayed);
   ExpectBuffEvent(Entries()[2], CombatLogEventType::kBuffAdded,
-                  "Continued Healing", 1, 4);
+                  "Healing Potion", 1, 5);
   EXPECT_EQ(Entries()[3].type, CombatLogEventType::kRoundStarted);
   EXPECT_EQ(Entries()[3].round_number, 2);
   ExpectBuffEvent(Entries()[4], CombatLogEventType::kBuffTriggered,
-                  "Continued Healing", 2, 4);
-  ExpectBuffChange(Entries()[5], CombatLogEventType::kHeal, "Continued Healing",
+                  "Healing Potion", 2, 5);
+  ExpectBuffChange(Entries()[5], CombatLogEventType::kHeal, "Healing Potion",
                    2, 3, CombatLogTarget::kPlayer);
 }
 
 TEST_F(CombatBuffLoggingTest, KeepsBuffNamesAndRegistrationOrderAcrossTicks) {
   player_.TakeDamage(20);
   player_.GetDeck().AddCard(CardFactory::CreateDefensePotion());
-  StartWithCard(CardFactory::CreateContinuedHealing());
-  ASSERT_TRUE(PlayCard("Continued Healing"));
+  StartWithCard(CardFactory::CreateHealingPotion());
+  ASSERT_TRUE(PlayCard("Healing Potion"));
   combat_.EndRound();
   ASSERT_TRUE(PlayCard("Defense Potion"));
   const auto begin = Entries().size();
@@ -366,9 +366,9 @@ TEST_F(CombatBuffLoggingTest, KeepsBuffNamesAndRegistrationOrderAcrossTicks) {
   EXPECT_EQ(Entries()[begin].type, CombatLogEventType::kRoundStarted);
   EXPECT_EQ(Entries()[begin].round_number, 3);
   ExpectBuffEvent(Entries()[begin + 1], CombatLogEventType::kBuffTriggered,
-                  "Continued Healing", 3, 3);
+                  "Healing Potion", 3, 4);
   ExpectBuffChange(Entries()[begin + 2], CombatLogEventType::kHeal,
-                   "Continued Healing", 3, 3, CombatLogTarget::kPlayer);
+                   "Healing Potion", 3, 3, CombatLogTarget::kPlayer);
   ExpectBuffEvent(Entries()[begin + 3], CombatLogEventType::kBuffTriggered,
                   "Defense Potion", 3, 5);
   ExpectBuffChange(Entries()[begin + 4], CombatLogEventType::kShieldGained,
@@ -387,12 +387,12 @@ TEST_F(CombatBuffLoggingTest,
   EXPECT_FALSE(first_.IsAlive());
   EXPECT_FALSE(second_.IsAlive());
   EXPECT_TRUE(combat_.IsOver());
-  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Continued Damage"), 2);
+  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Continued Damage"), 3);
   ASSERT_EQ(Entries().size(), 9u);
   EXPECT_EQ(Entries()[3].type, CombatLogEventType::kRoundStarted);
   EXPECT_EQ(Entries()[3].round_number, 2);
   ExpectBuffEvent(Entries()[4], CombatLogEventType::kBuffTriggered,
-                  "Continued Damage", 2, 3);
+                  "Continued Damage", 2, 4);
   ExpectBuffChange(Entries()[5], CombatLogEventType::kDamage,
                    "Continued Damage", 2, 3, CombatLogTarget::kEnemy, 0);
   ExpectBuffChange(Entries()[6], CombatLogEventType::kEnemyDefeated,
@@ -404,46 +404,46 @@ TEST_F(CombatBuffLoggingTest,
 }
 
 TEST_F(CombatBuffLoggingTest, LogsNoChangeTicksAndExpiresOnceAfterTheLastTick) {
-  StartWithCard(CardFactory::CreateContinuedHealing());
+  StartWithCard(CardFactory::CreateHealingPotion());
   ASSERT_TRUE(combat_.UseCard(0, -1));
-  for (int tick = 1; tick <= 4; ++tick) {
+  for (int tick = 1; tick <= 5; ++tick) {
     combat_.EndRound();
     EXPECT_EQ(player_.GetHp(), 100);
-    EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Continued Healing"),
-              4 - tick);
+    EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Healing Potion"),
+              5 - tick);
   }
   combat_.EndRound();
 
-  ASSERT_EQ(Entries().size(), 13u);
-  for (std::size_t tick = 0; tick < 4; ++tick) {
+  ASSERT_EQ(Entries().size(), 15u);
+  for (std::size_t tick = 0; tick < 5; ++tick) {
     ExpectBuffEvent(Entries()[4 + 2 * tick], CombatLogEventType::kBuffTriggered,
-                    "Continued Healing", static_cast<int>(tick) + 2,
-                    4 - static_cast<int>(tick));
+                    "Healing Potion", static_cast<int>(tick) + 2,
+                    5 - static_cast<int>(tick));
   }
-  ExpectBuffEvent(Entries()[11], CombatLogEventType::kBuffExpired,
-                  "Continued Healing", 5, 0);
-  EXPECT_EQ(Entries()[12].type, CombatLogEventType::kRoundStarted);
-  EXPECT_EQ(Entries()[12].round_number, 6);
+  ExpectBuffEvent(Entries()[13], CombatLogEventType::kBuffExpired,
+                  "Healing Potion", 6, 0);
+  EXPECT_EQ(Entries()[14].type, CombatLogEventType::kRoundStarted);
+  EXPECT_EQ(Entries()[14].round_number, 7);
 }
 
 TEST_F(CombatBuffLoggingTest, StackingLogsTotalDurationAndDelaysExpiry) {
-  player_.GetDeck().AddCard(CardFactory::CreateContinuedHealing());
-  StartWithCard(CardFactory::CreateContinuedHealing());
+  player_.GetDeck().AddCard(CardFactory::CreateHealingPotion());
+  StartWithCard(CardFactory::CreateHealingPotion());
   ASSERT_TRUE(combat_.UseCard(0, -1));
   combat_.EndRound();
   ASSERT_TRUE(combat_.UseCard(0, -1));
-  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Continued Healing"), 7);
+  EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Healing Potion"), 9);
 
-  for (int tick = 1; tick <= 7; ++tick) {
+  for (int tick = 1; tick <= 9; ++tick) {
     combat_.EndRound();
-    EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Continued Healing"),
-              7 - tick);
+    EXPECT_EQ(combat_.GetBuff().GetRemainingRounds("Healing Potion"),
+              9 - tick);
     EXPECT_EQ(std::count_if(Entries().begin(), Entries().end(),
                             [](const CombatLogEntry& entry) {
                               return entry.type ==
                                      CombatLogEventType::kBuffExpired;
                             }),
-              tick == 7 ? 1 : 0);
+              tick == 9 ? 1 : 0);
   }
 
   std::vector<CombatLogEntry> additions;
@@ -454,17 +454,17 @@ TEST_F(CombatBuffLoggingTest, StackingLogsTotalDurationAndDelaysExpiry) {
   }
   ASSERT_EQ(additions.size(), 2u);
   ExpectBuffEvent(additions[0], CombatLogEventType::kBuffAdded,
-                  "Continued Healing", 1, 4);
+                  "Healing Potion", 1, 5);
   ExpectBuffEvent(additions[1], CombatLogEventType::kBuffAdded,
-                  "Continued Healing", 2, 7);
+                  "Healing Potion", 2, 9);
   ExpectBuffEvent(Entries().back(), CombatLogEventType::kBuffExpired,
-                  "Continued Healing", 9, 0);
+                  "Healing Potion", 11, 0);
 }
 
 TEST_F(CombatBuffLoggingTest, LethalEnemyActionSkipsTheNextRoundAndBuffs) {
-  player_.TakeDamage(96);
+  player_.TakeDamage(97);
   Combat combat(player_, {&first_, &empty_, &empty_, &empty_});
-  player_.GetDeck().AddCard(CardFactory::CreateContinuedHealing());
+  player_.GetDeck().AddCard(CardFactory::CreateHealingPotion());
   combat.StartBattle();
   ASSERT_TRUE(combat.UseCard(0, -1));
   const int ap_before = combat.GetCurrentAp();
@@ -474,7 +474,7 @@ TEST_F(CombatBuffLoggingTest, LethalEnemyActionSkipsTheNextRoundAndBuffs) {
 
   EXPECT_FALSE(player_.IsAlive());
   EXPECT_EQ(combat.GetCurrentAp(), ap_before);
-  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Continued Healing"), 4);
+  EXPECT_EQ(combat.GetBuff().GetRemainingRounds("Healing Potion"), 5);
   const auto& entries = combat.GetLog().GetEntries();
   ASSERT_EQ(entries.size(), 5u);
   EXPECT_EQ(entries[0].type, CombatLogEventType::kRoundStarted);
@@ -482,7 +482,7 @@ TEST_F(CombatBuffLoggingTest, LethalEnemyActionSkipsTheNextRoundAndBuffs) {
   EXPECT_EQ(entries[2].type, CombatLogEventType::kBuffAdded);
   EXPECT_EQ(entries[3].type, CombatLogEventType::kEnemyAction);
   EXPECT_EQ(entries[4].type, CombatLogEventType::kDamage);
-  EXPECT_EQ(entries[4].amount, 4);
+  EXPECT_EQ(entries[4].amount, 3);
   for (const auto& entry : entries) {
     EXPECT_EQ(entry.round_number, 1);
   }

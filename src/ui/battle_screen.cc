@@ -1,6 +1,8 @@
 #include "ui/battle_screen.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <string>
@@ -10,6 +12,7 @@
 #include "card/card.h"
 #include "card/card_type.h"
 #include "card/deck.h"
+#include "card/effect_context.h"
 #include "card/target_type.h"
 #include "combat/buff.h"
 #include "combat/combat.h"
@@ -62,14 +65,36 @@ ftxui::Color ColorOf(CardType type) {
 }
 
 // The card the enemy will play next: its name, then what it does.
-ftxui::Element RenderIntent(const Card* card) {
+// Enemy descriptions show damage after the difficulty scales it.
+std::string IntentDescription(const Card& card, int damage_percent) {
+  const std::string description = card.GetDescription();
+  const std::string word = " damage";
+  const std::size_t at = description.find(word);
+  if (at == std::string::npos) {
+    return description;
+  }
+  std::size_t first = at;
+  while (first > 0 && std::isdigit(static_cast<unsigned char>(
+                          description[first - 1])) != 0) {
+    --first;
+  }
+  if (first == at) {
+    return description;
+  }
+  const int damage = std::stoi(description.substr(first, at - first));
+  return description.substr(0, first) +
+         std::to_string(ScaleByPercent(damage, damage_percent)) +
+         description.substr(at);
+}
+
+ftxui::Element RenderIntent(const Card* card, int damage_percent) {
   if (card == nullptr) {
     return ftxui::text("");
   }
   return ftxui::vbox({
       ftxui::paragraph(card->GetName()) | ftxui::bold |
           ftxui::color(ColorOf(card->GetType())),
-      ftxui::paragraph(card->GetDescription()) | ftxui::dim,
+      ftxui::paragraph(IntentDescription(*card, damage_percent)) | ftxui::dim,
   });
 }
 
@@ -137,7 +162,8 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
                           ftxui::bold,
                       HpBar(enemy.GetHp(), enemy.GetMaxHp(), ftxui::Color::Red),
                       enemy.IsAlive()
-                          ? RenderIntent(combat.GetNextActCard(slot))
+                          ? RenderIntent(combat.GetNextActCard(slot),
+                                         combat.GetEnemyDamagePercent())
                           : ftxui::text("Defeated") | ftxui::dim,
                   }),
                   targeted ? ftxui::DOUBLE : ftxui::ROUNDED) |

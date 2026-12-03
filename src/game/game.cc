@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "card/card_factory.h"
+#include "card/effect_context.h"
 #include "enemy/dragon.h"
 #include "enemy/empty_enemy.h"
 #include "enemy/enemy_type.h"
@@ -78,13 +79,13 @@ Difficulty Game::GetDifficulty() const { return difficulty_; }
 DifficultySettings Game::SettingsFor(Difficulty difficulty) {
   switch (difficulty) {
     case Difficulty::kSimple:
-      return {100, {-1, 10, 65, 25}, false};
+      return {100, {-1, 10, 65, 25}, false, {100, 100, 20, 5}, 5, 15, 3, 100};
     case Difficulty::kNormal:
-      return {80, {0, 10, 50, 40}, false};
+      return {80, {0, 10, 50, 40}, false, {140, 85, 12, 10}, 5, 15, 3, 100};
     case Difficulty::kHard:
-      return {60, {1, 5, 45, 50}, true};
+      return {60, {1, 5, 45, 50}, true, {150, 70, 10, 10}, 3, 0, 2, 50};
   }
-  return {80, {}, false};
+  return SettingsFor(Difficulty::kNormal);
 }
 
 void Game::BuildFloor() {
@@ -173,6 +174,7 @@ void Game::StartBattle(bool boss) {
     slots.push_back(enemy.get());
   }
   combat_ = std::make_unique<Combat>(player_, slots);
+  combat_->SetRules(SettingsFor(difficulty_).combat);
   combat_->StartBattle();
 }
 
@@ -222,16 +224,22 @@ void Game::GrantLootIfWon() {
   } else {
     loot_cards_ = SampleCardsByRarity(CardFactory::GetRewardPool(),
                                       kLootChoices, rng_);
-    loot_offer_ = BattleLootOffer(player_.GetHp(), player_.GetMaxHp());
+    loot_offer_ = BattleLootOffer(player_.GetHp(), player_.GetMaxHp(),
+                                  SettingsFor(difficulty_), max_hp_rewards_);
   }
 }
 
-LootOffer Game::BattleLootOffer(int hp, int max_hp) {
+LootOffer Game::BattleLootOffer(int hp, int max_hp,
+                                const DifficultySettings& settings,
+                                int max_hp_rewards) {
   LootOffer offer;
   offer.picks_left = 1;
-  offer.recovery = true;
-  offer.recovery_raises_max_hp = hp * 100 >= max_hp * kHealthyPercent;
-  offer.recovery_amount = offer.recovery_raises_max_hp ? kLootMaxHp : kLootHeal;
+  offer.recovery_raises_max_hp =
+      hp * 100 >= max_hp * kHealthyPercent &&
+      max_hp_rewards < settings.max_hp_rewards_per_floor;
+  offer.recovery_amount =
+      offer.recovery_raises_max_hp ? settings.loot_max_hp : settings.loot_heal;
+  offer.recovery = offer.recovery_amount > 0;
   return offer;
 }
 
@@ -256,6 +264,7 @@ bool Game::TakeLootRecovery() {
   }
   if (loot_offer_.recovery_raises_max_hp) {
     player_.IncreaseMaxHp(loot_offer_.recovery_amount);
+    ++max_hp_rewards_;
   } else {
     player_.Heal(loot_offer_.recovery_amount);
   }
@@ -276,7 +285,9 @@ void Game::FinishLoot() {
   loot_granted_ = false;
   player_.ResetShield();
   if (boss_battle_) {
-    player_.Heal(player_.GetMaxHp());
+    const int missing = player_.GetMaxHp() - player_.GetHp();
+    player_.Heal(
+        ScaleByPercent(missing, SettingsFor(difficulty_).boss_heal_percent));
   }
 }
 
@@ -357,6 +368,7 @@ bool Game::NextFloor() {
     return false;
   }
   ++floor_;
+  max_hp_rewards_ = 0;
   BuildFloor();
   return true;
 }

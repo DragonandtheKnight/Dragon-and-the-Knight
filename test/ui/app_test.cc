@@ -309,11 +309,16 @@ TEST_F(PostBattleLogAppTest, GameOverShowsTheFinalEnemyActionAndDamage) {
 
   const auto screen = Draw(root_);
   const std::string slot = "#" + std::to_string(*hit->source_enemy_slot + 1);
-  const auto action = FindText(screen, slot + " uses " + hit->action_name);
-  const auto damage = FindText(
-      screen, slot + " -> Player: -" + std::to_string(hit->amount) + " HP");
-  ASSERT_TRUE(action && damage);
-  EXPECT_LT(action->y, damage->y);
+  // Earlier rounds may log the same lines, so check the last action.
+  const std::string action_text = slot + " uses " + hit->action_name;
+  auto action = FindText(screen, action_text);
+  ASSERT_TRUE(action);
+  while (const auto next = FindText(screen, action_text, action->y + 1)) {
+    action = next;
+  }
+  EXPECT_TRUE(FindText(
+      screen, slot + " -> Player: -" + std::to_string(hit->amount) + " HP",
+      action->y + 1));
 
   const std::string latest_page = PlainText(screen);
   Press(root_, ftxui::Event::PageUp);

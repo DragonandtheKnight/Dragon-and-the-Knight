@@ -174,6 +174,23 @@ ftxui::Element RenderCard(const Card& card, int number, bool selected,
          ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, height);
 }
 
+ftxui::Element RenderOfferTile(const std::string& name,
+                               const std::string& description,
+                               const std::string& label, int number,
+                               bool selected) {
+  ftxui::Element body = ftxui::vbox({
+      ftxui::text(name) | ftxui::bold | ftxui::color(ftxui::Color::Green),
+      ftxui::paragraph(description) | ftxui::yframe | ftxui::yflex,
+      ftxui::text(label) | ftxui::color(ftxui::Color::Green),
+  });
+  return ColoredWindow(ftxui::text(" " + std::to_string(number) + " "),
+                       std::move(body),
+                       selected ? ftxui::DOUBLE : ftxui::ROUNDED,
+                       selected ? ftxui::Color::Yellow : ftxui::Color::Green) |
+         ftxui::size(ftxui::WIDTH, ftxui::EQUAL, kOfferWidth) |
+         ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, kCardHeight);
+}
+
 ftxui::Element RenderApDots(int filled, int total) {
   ftxui::Elements dots;
   for (int i = 0; i < std::max(filled, total); ++i) {

@@ -192,15 +192,51 @@ TEST(GameTest, WinningOffersTwoDistinctCardsAndAllowsAnExchange) {
 }
 
 TEST(GameTest, RecoveryRaisesMaxHpFromNinetyPercent) {
-  const LootOffer healthy = Game::BattleLootOffer(90, 100);
+  const DifficultySettings normal = Game::SettingsFor(Difficulty::kNormal);
+  const LootOffer healthy = Game::BattleLootOffer(90, 100, normal, 0);
   EXPECT_TRUE(healthy.recovery);
   EXPECT_TRUE(healthy.recovery_raises_max_hp);
-  EXPECT_EQ(healthy.recovery_amount, Game::kLootMaxHp);
+  EXPECT_EQ(healthy.recovery_amount, normal.loot_max_hp);
 
-  const LootOffer hurt = Game::BattleLootOffer(89, 100);
+  const LootOffer hurt = Game::BattleLootOffer(89, 100, normal, 0);
   EXPECT_TRUE(hurt.recovery);
   EXPECT_FALSE(hurt.recovery_raises_max_hp);
-  EXPECT_EQ(hurt.recovery_amount, Game::kLootHeal);
+  EXPECT_EQ(hurt.recovery_amount, normal.loot_heal);
+}
+
+TEST(GameTest, MaxHpRecoveryIsLimitedPerFloor) {
+  const DifficultySettings normal = Game::SettingsFor(Difficulty::kNormal);
+  const LootOffer capped = Game::BattleLootOffer(
+      100, 100, normal, normal.max_hp_rewards_per_floor);
+  EXPECT_TRUE(capped.recovery);
+  EXPECT_FALSE(capped.recovery_raises_max_hp);
+  EXPECT_EQ(capped.recovery_amount, normal.loot_heal);
+}
+
+TEST(GameTest, HardOffersNoHealAfterABattle) {
+  const DifficultySettings hard = Game::SettingsFor(Difficulty::kHard);
+  EXPECT_FALSE(Game::BattleLootOffer(50, 100, hard, 0).recovery);
+  EXPECT_FALSE(
+      Game::BattleLootOffer(100, 100, hard, hard.max_hp_rewards_per_floor)
+          .recovery);
+  const LootOffer healthy = Game::BattleLootOffer(100, 100, hard, 0);
+  EXPECT_TRUE(healthy.recovery_raises_max_hp);
+  EXPECT_EQ(healthy.recovery_amount, hard.loot_max_hp);
+}
+
+TEST(GameTest, HarderDifficultiesHitHarderAndHealLess) {
+  const DifficultySettings simple = Game::SettingsFor(Difficulty::kSimple);
+  const DifficultySettings normal = Game::SettingsFor(Difficulty::kNormal);
+  const DifficultySettings hard = Game::SettingsFor(Difficulty::kHard);
+  EXPECT_LT(simple.combat.enemy_damage_percent,
+            normal.combat.enemy_damage_percent);
+  EXPECT_LT(normal.combat.enemy_damage_percent,
+            hard.combat.enemy_damage_percent);
+  EXPECT_GE(simple.combat.player_heal_percent,
+            normal.combat.player_heal_percent);
+  EXPECT_GT(normal.combat.player_heal_percent,
+            hard.combat.player_heal_percent);
+  EXPECT_LT(hard.boss_heal_percent, 100);
 }
 
 TEST(GameTest, TakingTheRecoveryEndsTheChoice) {
@@ -215,8 +251,9 @@ TEST(GameTest, TakingTheRecoveryEndsTheChoice) {
 
   ASSERT_TRUE(game.TakeLootRecovery());
 
-  EXPECT_EQ(game.GetPlayer().GetMaxHp(), max_hp + Game::kLootMaxHp);
-  EXPECT_EQ(game.GetPlayer().GetHp(), max_hp + Game::kLootMaxHp);
+  const int gain = Game::SettingsFor(Difficulty::kSimple).loot_max_hp;
+  EXPECT_EQ(game.GetPlayer().GetMaxHp(), max_hp + gain);
+  EXPECT_EQ(game.GetPlayer().GetHp(), max_hp + gain);
   EXPECT_TRUE(game.GetLootCards().empty());
   EXPECT_FALSE(game.PickLootCard(0));
   EXPECT_FALSE(game.TakeLootRecovery());

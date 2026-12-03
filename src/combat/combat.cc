@@ -182,6 +182,21 @@ void Combat::ConfigureEffectLogging(EffectContext& context,
   };
 }
 
+void Combat::SetRules(const CombatRules& rules) { rules_ = rules; }
+
+const CombatRules& Combat::GetRules() const { return rules_; }
+
+int Combat::GetRound() const { return round_number_; }
+
+int Combat::GetEnemyDamagePercent() const {
+  int percent = rules_.enemy_damage_percent;
+  if (rules_.enrage_round > 0 && round_number_ >= rules_.enrage_round) {
+    const int rounds = round_number_ - rules_.enrage_round + 1;
+    percent += rules_.enrage_percent * rounds;
+  }
+  return percent;
+}
+
 void Combat::StartBattle() {
   log_.Clear();
   Deck& deck = player_.GetDeck();
@@ -247,6 +262,7 @@ bool Combat::UseCard(int card_index, int target_slot) {
   ctx.target_enemy = target;
   ctx.player_targets = {&player_};
   ctx.enemy_targets = enemies_;
+  ctx.player_heal_percent = rules_.player_heal_percent;
   CombatLogEntry action{CombatLogEventType::kCardPlayed, played.GetName()};
   action.source = CombatLogSource::kPlayer;
   ConfigureEffectLogging(ctx, action.action_name, action.source);
@@ -271,6 +287,7 @@ void Combat::ResolveOneSkill(EnemySkill skill, int slot) {
   ctx.target_player = &player_;
   ctx.player_targets = {&player_};
   ctx.enemy_targets = enemies_;
+  ctx.enemy_damage_percent = GetEnemyDamagePercent();
   CombatLogEntry action{CombatLogEventType::kEnemyAction, card->GetName()};
   action.source = CombatLogSource::kEnemy;
   action.source_enemy_slot = slot;
@@ -312,6 +329,7 @@ void Combat::EndRound() {
   ctx.combat = this;
   ctx.caster_player = &player_;
   ctx.enemy_targets = enemies_;
+  ctx.player_heal_percent = rules_.player_heal_percent;
   current_ap_ += next_ap_;
   if (current_ap_ > player_.GetMaxEnergy()) {
     current_ap_ = player_.GetMaxEnergy();

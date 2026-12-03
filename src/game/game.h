@@ -22,6 +22,14 @@ struct DifficultySettings {
   EncounterSettings encounters;
   // The final boss Dragon fights beside weakened Dragons of earlier floors.
   bool escorted_final_boss;
+  CombatRules combat;
+  // Battle loot recovery: max HP when healthy, else a heal. A heal of 0
+  // offers no recovery, and max HP is offered at most this many times a floor.
+  int loot_max_hp;
+  int loot_heal;
+  int max_hp_rewards_per_floor;
+  // Share of missing HP restored after a floor boss.
+  int boss_heal_percent;
 };
 
 enum class BattleResult {
@@ -38,16 +46,17 @@ class Game {
   static constexpr int kHealAmount = 15;
   // A battle won at or above this share of max HP offers max HP, else a heal.
   static constexpr int kHealthyPercent = 90;
-  static constexpr int kLootMaxHp = 5;
-  static constexpr int kLootHeal = 15;
   static constexpr int kBossLootPicks = 2;
   // Escort Dragons keep this share of their max HP.
   static constexpr int kEscortHpPercent = 25;
 
   static DifficultySettings SettingsFor(Difficulty difficulty);
 
-  // The recovery offered after a battle won with hp of max_hp.
-  static LootOffer BattleLootOffer(int hp, int max_hp);
+  // The recovery offered after a battle won with hp of max_hp, once
+  // max_hp_rewards max HP recoveries were taken on this floor.
+  static LootOffer BattleLootOffer(int hp, int max_hp,
+                                   const DifficultySettings& settings,
+                                   int max_hp_rewards);
 
   Game(Difficulty difficulty, uint32_t seed);
   // Levels on the map keep a reference to rng_, so a Game never moves.
@@ -126,6 +135,7 @@ class Game {
   Player player_;
   FloorMap map_;
   int floor_ = 1;
+  int max_hp_rewards_ = 0;
 
   std::vector<std::unique_ptr<Enemy>> enemies_;
   // Declared after enemies_ so it is destroyed first: it points into them.

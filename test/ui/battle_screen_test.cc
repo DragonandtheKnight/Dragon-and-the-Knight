@@ -415,7 +415,7 @@ TEST_F(BattleScreenCombatLogTest, ShowsLiveLogBelowTheBattleHints) {
   for (int page = 0; page < 7; ++page) {
     Press(screen_, ftxui::Event::PageUp);
     saw_enemy_damage =
-        saw_enemy_damage || Shows(screen_, "Goblin #1 -> Player: -5 HP");
+        saw_enemy_damage || Shows(screen_, "Goblin #1 -> Player: -3 HP");
   }
   EXPECT_TRUE(saw_enemy_damage);
   EXPECT_TRUE(Shows(screen_, "Round 1"));

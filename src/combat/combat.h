@@ -13,6 +13,16 @@
 #include "enemy/enemy_skill.h"
 #include "player/player.h"
 
+// How a difficulty scales a battle. From enrage_round on, enemy damage rises
+// by enrage_percent each round, so a long fight grows more dangerous.
+struct CombatRules {
+  int enemy_damage_percent = 100;
+  int player_heal_percent = 100;
+  // 0 turns enrage off.
+  int enrage_round = 0;
+  int enrage_percent = 0;
+};
+
 class Combat {
  public:
   static constexpr int kDefaultApPerTurn = 3;
@@ -52,9 +62,15 @@ class Combat {
   Buff& GetBuff();
   const Buff& GetBuff() const;
   const CombatLog& GetLog() const;
+  void SetRules(const CombatRules& rules);
+  const CombatRules& GetRules() const;
+  int GetRound() const;
+  // Enemy damage percent this round, enrage included.
+  int GetEnemyDamagePercent() const;
 
  private:
   Buff buff_;
+  CombatRules rules_;
   CombatLog log_;
   int round_number_ = 0;
   Player& player_;

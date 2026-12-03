@@ -77,6 +77,13 @@ TEST(FloorTransitionScreenTest, FinalFloorEndsTheJourney) {
   EXPECT_TRUE(Shows(screen, "HP fully restored."));
 }
 
+TEST(FloorTransitionScreenTest, ShowsAPartialHeal) {
+  ftxui::Component screen = MakeFloorTransitionScreen(1, false, {}, 50);
+
+  EXPECT_TRUE(Shows(screen, "50% of missing HP restored."));
+  EXPECT_FALSE(Shows(screen, "HP fully restored."));
+}
+
 TEST(FloorTransitionScreenTest, EnterAndClickContinue) {
   int continues = 0;
   ftxui::Component screen =

@@ -16,13 +16,21 @@ namespace {
 
 // A boss drops five; slots past the last card are hidden.
 constexpr int kMaxChoices = 5;
-// Three offer cards fill an 80 column terminal.
-constexpr int kCardsPerRow = 3;
+// Up to three wide offer cards fit an 80 column terminal. More are drawn
+// narrow, so a boss's five still fit one row.
+constexpr int kWideCards = 3;
 
-std::string RecoveryLabel(const LootOffer& offer) {
+// The recovery is drawn like a card after the loot cards.
+ftxui::Element RenderRecovery(const LootOffer& offer, int number,
+                              bool selected) {
   const std::string amount = std::to_string(offer.recovery_amount);
-  return offer.recovery_raises_max_hp ? " +" + amount + " Max HP "
-                                      : " Heal " + amount + " HP ";
+  return offer.recovery_raises_max_hp
+             ? RenderOfferTile("Vitality",
+                               "Gain " + amount + " max HP and heal " +
+                                   amount + " HP.",
+                               "Reward", number, selected)
+             : RenderOfferTile("Recovery", "Heal " + amount + " HP.", "Reward",
+                               number, selected);
 }
 
 std::string Prompt(const std::vector<Card>& cards, const LootOffer& offer) {
@@ -66,34 +74,32 @@ ftxui::Component MakeLootScreen(int gold_reward,
     }
   };
 
-  ftxui::Components rows;
-  for (int first = 0; first < kMaxChoices; first += kCardsPerRow) {
-    ftxui::Components row;
-    for (int index = first;
-         index < first + kCardsPerRow && index < kMaxChoices; ++index) {
-      ftxui::Component button = DrawnButton(
-          [&card_choices, index](bool focused) {
-            return RenderCard(card_choices[index], index + 1, focused,
-                              CardLayout::kOffers);
-          },
-          [take, index] { take(index); });
-      row.push_back(ftxui::Maybe(button, [&card_choices, index] {
-        return index < static_cast<int>(card_choices.size());
-      }));
-    }
-    rows.push_back(ftxui::Container::Horizontal(row));
+  ftxui::Components row;
+  for (int index = 0; index < kMaxChoices; ++index) {
+    ftxui::Component button = DrawnButton(
+        [&card_choices, index](bool focused) {
+          const bool wide =
+              static_cast<int>(card_choices.size()) <= kWideCards;
+          return RenderCard(
+              card_choices[index], index + 1, focused,
+              wide ? CardLayout::kOffers : CardLayout::kStandard);
+        },
+        [take, index] { take(index); });
+    row.push_back(ftxui::Maybe(button, [&card_choices, index] {
+      return index < static_cast<int>(card_choices.size());
+    }));
   }
-  ftxui::Component cards = ftxui::Container::Vertical(rows);
-
-  ftxui::Component recovery_button = ftxui::Maybe(
+  // Battles offer two cards, so the recovery ends the row.
+  row.push_back(ftxui::Maybe(
       DrawnButton(
-          [&offer](bool focused) {
-            return ftxui::text(RecoveryLabel(offer)) | ftxui::border |
-                   ftxui::color(ftxui::Color::Green) |
-                   (focused ? ftxui::inverted : ftxui::nothing);
+          [&card_choices, &offer](bool focused) {
+            return RenderRecovery(
+                offer, static_cast<int>(card_choices.size()) + 1, focused);
           },
           recover),
-      [&offer] { return offer.recovery; });
+      [&offer] { return offer.recovery; }));
+  ftxui::Component cards = ftxui::Container::Horizontal(row);
+
   // Once the loot is taken, the same button moves on.
   ftxui::Component skip_button = DrawnButton(
       [&card_choices, &offer](bool focused) {
@@ -104,25 +110,16 @@ ftxui::Component MakeLootScreen(int gold_reward,
       skip);
   ftxui::Component backpack = ActionButton("Backpack", open_backpack);
   ftxui::Component buttons =
-      ftxui::Container::Horizontal({recovery_button, skip_button, backpack});
+      ftxui::Container::Horizontal({skip_button, backpack});
   ftxui::Component layout = ftxui::Container::Vertical({cards, buttons});
 
   ftxui::Component screen =
       ftxui::Renderer(layout, [=, &card_choices, &offer] {
         // Once the loot is taken only Continue is left to press.
-        if (card_choices.empty() && !offer.recovery &&
-            (cards->Active() || recovery_button->Focused())) {
+        if (card_choices.empty() && !offer.recovery && cards->Active()) {
           skip_button->TakeFocus();
         }
-        ftxui::Elements card_rows;
-        for (const ftxui::Component& row : rows) {
-          card_rows.push_back(row->Render() | ftxui::center);
-        }
         ftxui::Elements button_row;
-        if (offer.recovery) {
-          button_row.push_back(recovery_button->Render());
-          button_row.push_back(ftxui::text(" "));
-        }
         button_row.push_back(skip_button->Render());
         button_row.push_back(ftxui::text(" "));
         button_row.push_back(backpack->Render());
@@ -140,7 +137,7 @@ ftxui::Component MakeLootScreen(int gold_reward,
                        ftxui::color(ftxui::Color::Yellow) | ftxui::center,
                    ftxui::separator(),
                    ftxui::text(Prompt(card_choices, offer)) | ftxui::center,
-                   ftxui::vbox(std::move(card_rows)),
+                   cards->Render() | ftxui::center,
                    ftxui::hbox(std::move(button_row)) | ftxui::center,
                    RenderKeyHints(hints) | ftxui::center,
                }) |

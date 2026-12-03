@@ -39,7 +39,12 @@ std::string_view StoryForFloor(int floor) {
 }  // namespace
 
 ftxui::Component MakeFloorTransitionScreen(int cleared_floor, bool final_floor,
-                                           std::function<void()> on_continue) {
+                                           std::function<void()> on_continue,
+                                           int heal_percent) {
+  const std::string healed =
+      heal_percent >= 100
+          ? "HP fully restored."
+          : std::to_string(heal_percent) + "% of missing HP restored.";
   ftxui::Component continue_button =
       ActionButton("Continue", std::move(on_continue));
   return ftxui::Renderer(continue_button, [=] {
@@ -57,7 +62,7 @@ ftxui::Component MakeFloorTransitionScreen(int cleared_floor, bool final_floor,
                    ftxui::center,
                ftxui::paragraphAlignCenter(StoryForFloor(cleared_floor)) |
                    ftxui::dim,
-               ftxui::text("HP fully restored.") |
+               ftxui::text(healed) |
                    ftxui::color(ftxui::Color::Green) | ftxui::center,
                continue_button->Render() | ftxui::center,
            }) |
