@@ -44,6 +44,19 @@ TEST(ShopTest, BuySpendsGoldAndAddsCard) {
   EXPECT_EQ(player.GetDeck().GetCards()[0].GetName(), "New Strike");
 }
 
+TEST(ShopTest, BuyingConsumesOnlyTheSelectedOffer) {
+  Player player("Knight", 100, kSeed);
+  const Card card = MakeCard("New Strike");
+  Shop shop(2, {card, card}, {20, 20});
+  player.GainGold(60);
+
+  ASSERT_TRUE(shop.Buy(player, 0));
+  EXPECT_FALSE(shop.Buy(player, 0));
+  EXPECT_TRUE(shop.Buy(player, 1));
+  EXPECT_EQ(player.GetGold(), 20);
+  EXPECT_EQ(player.GetDeck().GetCards().size(), 2u);
+}
+
 TEST(ShopTest, InvalidIndexChangesNothing) {
   Player player("Knight", 100, kSeed);
   Shop shop = MakeShop();
@@ -74,6 +87,19 @@ TEST(ShopTest, FullDeckRequiresConfirmedExchange) {
   EXPECT_EQ(player.GetGold(), 10);
   ASSERT_EQ(player.GetDeck().GetCards().size(), 8u);
   EXPECT_EQ(player.GetDeck().GetCards().back().GetName(), "New Strike");
+}
+
+TEST(ShopTest, SuccessfulExchangeConsumesStockButInvalidExchangeDoesNot) {
+  Player player("Knight", 100, kSeed);
+  Shop shop = MakeShop();
+  FillDeck(player, 8);
+  player.GainGold(60);
+
+  EXPECT_FALSE(shop.ConfirmExchange(player, 0, 8));
+  ASSERT_TRUE(shop.ConfirmExchange(player, 0, 0));
+  EXPECT_FALSE(shop.ConfirmExchange(player, 0, 0));
+  EXPECT_EQ(player.GetGold(), 40);
+  EXPECT_EQ(player.GetDeck().GetCards().size(), 8u);
 }
 
 TEST(ShopTest, CancelOrInvalidExchangeIsFree) {

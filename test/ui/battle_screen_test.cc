@@ -340,6 +340,28 @@ TEST(BattleScreenLayoutTest, LifeDrainShowsHealingForTheCurrentDifficulty) {
   }
 }
 
+TEST(BattleScreenLayoutTest, FourGoblinCaptainsShowTheirFullNames) {
+  Player player("Knight", 50, 3);
+  for (const Card& card : TestDeck()) {
+    player.GetDeck().AddCard(card);
+  }
+  Goblin a(2, 1), b(2, 1), c(2, 1), d(2, 1);
+  Combat combat(player, {&a, &b, &c, &d});
+  combat.StartBattle();
+  const auto screen = MakeBattleScreen(player, combat, 2, {});
+  const std::string text = PlainText(Draw(screen));
+  SCOPED_TRACE(text);
+
+  int complete_names = 0;
+  for (std::size_t pos = text.find("Captain"); pos != std::string::npos;
+       pos = text.find("Captain", pos + 1)) {
+    ++complete_names;
+  }
+  EXPECT_EQ(complete_names, 4);
+  EXPECT_TRUE(Shows(screen, "e end turn"));
+  EXPECT_TRUE(Shows(screen, "Combat Log"));
+}
+
 // A level 3 goblin's dash has the longest intent text. Four of them must fit
 // with the hand and the key hints on one screen.
 TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
