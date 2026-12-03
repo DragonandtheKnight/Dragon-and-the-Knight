@@ -92,6 +92,53 @@ TEST_F(BattleScreenTest, ShowsTheKnightTheEnemiesAndTheAp) {
   EXPECT_TRUE(Shows(screen_, "End Turn"));
 }
 
+TEST_F(BattleScreenTest, NextTurnPreviewMatchesUncappedCarryover) {
+  combat_.AddNextAp(2);
+
+  EXPECT_TRUE(Shows(screen_, "Unused AP carries over (max 10)"));
+  EXPECT_TRUE(Shows(screen_, "Next turn: 3 + 5 = 8 AP"));
+  EXPECT_FALSE(Shows(screen_, "capped at"));
+  combat_.EndRound();
+  EXPECT_EQ(combat_.GetCurrentAp(), 8);
+}
+
+TEST_F(BattleScreenTest, NextTurnPreviewMatchesCappedCarryover) {
+  combat_.EndRound();
+  combat_.EndRound();
+  ASSERT_EQ(combat_.GetCurrentAp(), 9);
+
+  EXPECT_TRUE(Shows(screen_, "Next turn: 9 + 3 = 10 AP (capped at 10)"));
+  combat_.EndRound();
+  EXPECT_EQ(combat_.GetCurrentAp(), 10);
+}
+
+TEST_F(BattleScreenTest, NextTurnPreviewUsesTheUpgradedMaxEnergy) {
+  EXPECT_TRUE(Shows(screen_, "Unused AP carries over (max 10)"));
+  player_.IncreaseMaxEnergy(1);
+  combat_.AddNextAp(6);
+
+  EXPECT_TRUE(Shows(screen_, "Unused AP carries over (max 11)"));
+  EXPECT_FALSE(Shows(screen_, "Unused AP carries over (max 10)"));
+  EXPECT_TRUE(Shows(screen_, "Next turn: 3 + 9 = 11 AP (capped at 11)"));
+  combat_.EndRound();
+  EXPECT_EQ(combat_.GetCurrentAp(), 11);
+}
+
+TEST_F(BattleScreenTest, HighApStillLeavesRoomForThePreviewAndButtons) {
+  player_.IncreaseMaxEnergy(5);
+  combat_.AddNextAp(10);
+  combat_.EndRound();
+  ASSERT_EQ(combat_.GetCurrentAp(), 15);
+  combat_.AddNextAp(12);
+
+  EXPECT_TRUE(Shows(screen_, "15/15"));
+  EXPECT_TRUE(Shows(screen_, "+15"));
+  EXPECT_TRUE(Shows(screen_, "Next turn: 15 + 15 = 15 AP (capped at 15)"));
+  EXPECT_TRUE(Shows(screen_, "End Turn"));
+  EXPECT_TRUE(Shows(screen_, "Deck"));
+  EXPECT_TRUE(Shows(screen_, "Combat Log"));
+}
+
 // Intent names wrap, so this looks for a single word of "Goblin hit".
 TEST_F(BattleScreenTest, ShowsTheIntentOfEachEnemy) {
   EXPECT_TRUE(Shows(screen_, "hit"));
@@ -379,6 +426,8 @@ TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
     if (combat.GetNextAct(0) != EnemySkill::kGoblinDashLv3) {
       continue;
     }
+    player.IncreaseMaxEnergy(1);
+    combat.AddNextAp(7);
     int target = -1;
     int end_turns = 0;
     BattleScreenActions actions;
@@ -388,6 +437,8 @@ TEST(BattleScreenLayoutTest, LongestIntentFitsWithEverythingElse) {
 
     EXPECT_TRUE(Shows(screen, "dmg"));
     EXPECT_TRUE(Shows(screen, "Draw 3  Discard 0"));
+    EXPECT_TRUE(Shows(screen, "Unused AP carries over (max 11)"));
+    EXPECT_TRUE(Shows(screen, "Next turn: 3 + 10 = 11 AP (capped at 11)"));
     EXPECT_TRUE(Shows(screen, "e end turn"));
     EXPECT_TRUE(Shows(screen, "Common"));
     EXPECT_TRUE(Shows(screen, "Combat Log"));
