@@ -69,6 +69,17 @@ TEST_F(ShopScreenTest, EnterBuysTheFocusedCard) {
   EXPECT_EQ(bought_[0], 0);
 }
 
+TEST_F(ShopScreenTest, SoldOutCardIsMarkedAndCannotBeSelected) {
+  ASSERT_TRUE(shop_.Buy(player_, 0));
+  EXPECT_TRUE(Shows(screen_, "Axe"));
+  EXPECT_TRUE(Shows(screen_, "Sold out"));
+
+  Click(screen_, "Axe");
+  EXPECT_TRUE(bought_.empty());
+  ASSERT_TRUE(Click(screen_, "Bow"));
+  EXPECT_EQ(bought_, std::vector<int>{1});
+}
+
 TEST_F(ShopScreenTest, HealButtonBuysHealing) {
   ASSERT_TRUE(Click(screen_, "Heal"));
   EXPECT_EQ(heals_, 1);

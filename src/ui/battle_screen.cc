@@ -23,6 +23,7 @@
 #include "ftxui/component/event.hpp"
 #include "ftxui/dom/elements.hpp"
 #include "ftxui/screen/color.hpp"
+#include "ftxui/screen/string.hpp"
 #include "player/player.h"
 #include "ui/combat_log_view.h"
 #include "ui/widgets.h"
@@ -32,6 +33,16 @@ namespace {
 constexpr int kEnemyWidth = 15;
 constexpr int kPlayerWidth = 18;
 constexpr int kNoCard = -1;
+
+ftxui::Element RenderEnemyName(const std::string& name) {
+  // Leave one column for each side of the frame. Wrap longer names without
+  // widening the panel, so four enemies still fit beside the player.
+  constexpr int kNameWidth = kEnemyWidth - 2;
+  auto label = ftxui::string_width(name) <= kNameWidth
+                   ? ftxui::text(name)
+                   : ftxui::paragraph(name);
+  return label | ftxui::bold;
+}
 
 // A card that only ever acts on the player never needs an enemy picked, even
 // when its type says it is an attack or a special card.
@@ -174,8 +185,7 @@ ftxui::Component MakeBattleScreen(const Player& player, const Combat& combat,
                           ftxui::color(ftxui::Color::Blue),
                   }),
                   ftxui::vbox({
-                      ftxui::text(EnemyDisplayName(enemy.GetName())) |
-                          ftxui::bold,
+                      RenderEnemyName(EnemyDisplayName(enemy.GetName())),
                       HpBar(enemy.GetHp(), enemy.GetMaxHp(), ftxui::Color::Red),
                       enemy.IsAlive()
                           ? RenderIntent(combat, slot)

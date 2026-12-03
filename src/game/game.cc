@@ -301,8 +301,8 @@ const Shop* Game::GetShop() const {
 
 bool Game::PickShopCard(int index) {
   const Shop* shop = GetShop();
-  if (shop == nullptr || pending_.has_value() || index < 0 ||
-      index >= static_cast<int>(shop->GetCards().size()) ||
+  if (shop == nullptr || pending_.has_value() ||
+      !shop->IsOfferAvailable(index) ||
       player_.GetGold() < shop->GetPrices()[index]) {
     return false;
   }
