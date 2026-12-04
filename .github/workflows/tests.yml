@@ -58,6 +58,38 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:print_stacktrace=1
           LSAN_OPTIONS: exitcode=1
 
+  # Valgrind cannot run binaries built with sanitizers, so this job uses a
+  # plain Debug build.
+  valgrind:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Run tests under Memcheck
+        run: bash scripts/valgrind_memcheck.sh build valgrind_report
+
+      - name: Write summary
+        if: always()
+        run: cat valgrind_report/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: valgrind_report
+          path: valgrind_report
+
   coverage:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
