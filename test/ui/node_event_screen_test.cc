@@ -95,12 +95,34 @@ TEST_F(NodeEventScreenTest, DiceGameWithoutGoldSaysSo) {
 }
 
 TEST_F(NodeEventScreenTest, DiceGameShowsTheRollAndThePrize) {
-  player_.GainGold(10);
+  player_.GainGold(1000);
   Entertainment dice(4, 10, rng_);
-  dice.Enter(player_);
+  for (int roll = 0; roll < 32 && dice.GetReward() == 0; ++roll) {
+    dice.Enter(player_);
+  }
+  ASSERT_GT(dice.GetReward(), 0);
   ftxui::Component screen = Make(dice);
 
   EXPECT_TRUE(Shows(screen, "roll a " + std::to_string(dice.GetLastRoll())));
+  EXPECT_TRUE(Shows(screen, "You win! You gain " +
+                                std::to_string(dice.GetReward()) + " gold."));
+  EXPECT_FALSE(Shows(screen, "You lose"));
+}
+
+TEST_F(NodeEventScreenTest, DiceGameLossShowsTheGoldLost) {
+  player_.GainGold(1000);
+  Entertainment dice(4, 10, rng_);
+  dice.Enter(player_);
+  for (int roll = 0; roll < 32 && dice.GetReward() > 0; ++roll) {
+    dice.Enter(player_);
+  }
+  ASSERT_EQ(dice.GetReward(), 0);
+  ASSERT_GT(dice.GetLastRoll(), 0);
+  ftxui::Component screen = Make(dice);
+
+  EXPECT_TRUE(Shows(screen, "roll a " + std::to_string(dice.GetLastRoll())));
+  EXPECT_TRUE(Shows(screen, "You lose! You lose 10 gold."));
+  EXPECT_FALSE(Shows(screen, "You win"));
 }
 
 TEST_F(NodeEventScreenTest, ShrineShieldLastsThroughTheFirstEnemyTurn) {
