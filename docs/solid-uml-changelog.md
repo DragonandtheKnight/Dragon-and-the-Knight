@@ -52,25 +52,25 @@ To add an entry, copy the block from the [SOLID change entry template](templates
 
 - **Who:** Ink Wang (@1nkWang)
 - **Class(es):** `FloorMap`
-- **What changed:** The diagram adds `visited_` and `IsVisited()` to `FloorMap` and specifies that `AvailablePaths()` only returns connected, unvisited nodes.
-- **SOLID principle(s):** SRP — `FloorMap` owns navigation state and applies movement rules, while the map generator builds the layout.
-- **How it helped:** The navigation rules can be tested independently of the generation algorithm, including whether a player can return along a two-way path to a node they already visited.
+- **What changed:** The diagram adds `visited_` and `IsVisited()` to `FloorMap` and specifies that `GetAvailablePaths()` only returns connected, unvisited nodes.
+- **SOLID principle(s):** SRP — `FloorMap` owns navigation state and applies the movement rules, while `Level` only stores its own connections.
+- **How it helped:** The navigation rules can be tested on their own, including whether a player can return along a two-way path to a node they already visited.
 
-### 5. Make Map Generation Settings Explicit
+### 5. Keep Map Generation Settings in FloorMap and Inject the Levels
 
 - **Who:** Ink Wang (@1nkWang)
-- **Class(es):** `FloorConfig`, `IMapGenerator`, `MapGenerator`
-- **What changed:** The diagram adds `FloorConfig` and shows that `IMapGenerator` uses it. It groups settings for grid size, removed nodes, minimum nodes per column, and the number of extra and vertical connections.
-- **SOLID principle(s):** SRP — `FloorConfig` holds the settings, while `MapGenerator` applies them to build the floor.
-- **How it helped:** This design makes it possible to test different grid sizes and connection limits through configuration while reusing the generation algorithm.
+- **Class(es):** `FloorMap`, `Level`, `Rng`
+- **What changed:** The diagram lists the generation settings as `static constexpr` constants of `FloorMap`: grid size (`kRows`, `kColumns`), removed nodes (`kRemovedLevels`), minimum nodes per column (`kMinLevelsPerColumn`), and the ranges of extra and vertical paths. `GenerateMap()` now takes a `LevelFactory` and an `Rng&`, so the caller decides which `Level` subclass fills each node and which seed builds the layout.
+- **SOLID principle(s):** SRP — the settings live in one place next to the algorithm that uses them. DIP — `FloorMap` creates levels through the `LevelFactory` callback and never names a concrete `Level` subclass.
+- **How it helped:** Tests can pass a fixed seed and a simple factory to check the layout, and `Game` can change what each node holds without changing `FloorMap`.
 
 ### 6. Represent Connection Types Explicitly
 
 - **Who:** Ink Wang (@1nkWang)
-- **Class(es):** `LevelNode`, `PathEdge`, `PathKind`
-- **What changed:** The diagram replaces the list of destination IDs in `LevelNode` with `PathEdge` objects. Each edge stores its destination and whether it is a base, extra, or vertical connection.
-- **SOLID principle(s):** SRP — connection metadata belongs to the map graph, while level actions handle gameplay.
-- **How it helped:** Navigation and map rendering can read the connection type directly from the edge, making it easier to verify and display each kind of route.
+- **Class(es):** `FloorMap`, `Level`
+- **What changed:** Destination IDs stay in `Level::connections_`. The diagram adds `extra_paths_` and `vertical_paths_` to `FloorMap`, read through `IsExtraPath()` and `IsVerticalPath()`, so every connection is a base, extra, or vertical path. It also adds `GetLevel()`, `GetColumn()`, `GridId()`, `ColumnOf()` and `RowOf()` for reading the grid.
+- **SOLID principle(s):** SRP — connection metadata belongs to the map, while level classes handle gameplay.
+- **How it helped:** The map screen can read the connection type directly from `FloorMap` to draw each kind of route, and tests can check each kind separately.
 
 ### 7. Make Rng::Shuffle Independent of Card
 
@@ -121,3 +121,11 @@ To add an entry, copy the block from the [SOLID change entry template](templates
 - **What changed:** Before, `App` owned the terminal (`ScreenInteractive screen_` and `Run()`), an unimplemented `Game`, and one `Show…()` method per screen. After, `App` takes an `on_exit` callback, owns `GameStateMachine` and the difficulty, and exposes `Root()`; `main()` owns the terminal loop. A new internal `ScreenHost` component swaps the shown screen on the next redraw. `MakeBattleScreen` now reads `const Combat&` instead of the `Battle` class, which does not exist.
 - **SOLID principle(s):** SRP – screens only draw and report the player's choices, `GameStateMachine` only decides the next screen, `App` only applies choices and builds that screen, `ScreenHost` only swaps it in, and `main()` only runs the terminal. DIP – `App` depends on an `on_exit` callback instead of the concrete terminal, and game classes such as `Combat` never depend on the UI.
 - **How it helped:** `App` can be tested without a terminal: tests click and press keys on `Root()` directly (`test/ui/app_test.cc`). Swapping on redraw removes the risk of a key handler, such as Esc in Settings, destroying its own screen while it is still running. `Combat` stays independent of the UI: its methods run to completion and the next redraw shows the result.
+
+### 12. Separate Encounter Generation from FloorMap
+
+- **Who:** Ink Wang (@1nkWang)
+- **Class(es):** `EncounterGenerator`, `EncounterSettings`, `EnemySpec`, `FloorMap`, `Game`
+- **What changed:** The diagram adds `EncounterGenerator`, which chooses the enemies of each combat node from the floor, the column and an `EncounterSettings`. It returns `EnemySpec` values (an enemy type and level) that `FloorMap` stores in `encounters_` and reads through `GetEncounter()`. `Game` builds the real `Enemy` objects from them when a battle starts.
+- **SOLID principle(s):** SRP — `EncounterGenerator` only chooses enemies, `FloorMap` only stores the result, and `Game` only creates combat objects. OCP — each difficulty passes its own `EncounterSettings`, so encounters change without changing the generator.
+- **How it helped:** Encounter rules can be tested with a fixed seed without starting a battle, and difficulty tuning only changes settings.
