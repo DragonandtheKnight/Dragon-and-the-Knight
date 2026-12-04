@@ -172,6 +172,7 @@ On Windows:
 | B | Open the backpack or deck |
 | E | End the current combat turn |
 | Page Up / Page Down | Scroll through the combat log |
+| Mouse (left click) | Select buttons, cards, paths, and menu options |
 
 
 ## SOLID UML Change Log
