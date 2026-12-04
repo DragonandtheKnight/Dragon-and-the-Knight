@@ -97,3 +97,19 @@ To ensure transparency, here is repository to record all AI usage:
 **[AI-TDD Transparency Reports](https://github.com/DragonandtheKnight/AI-TDD-Transparency)**
 
 The reports follow the same directory structure as our source code and record AI inputs, outputs, tools used, and responsible contributors.
+
+### Memory checking
+
+Every pull request and every push to `main` runs two memory checks in the [tests workflow](.github/workflows/tests.yml):
+
+- **Sanitizers:** all tests run in a build with AddressSanitizer and LeakSanitizer.
+- **Valgrind Memcheck:** a plain Debug build runs each test executable once under Valgrind. The job fails on any memory error or definite/indirect leak. Its summary table is on the workflow run page, and the full report of each executable is in the `valgrind_report` artifact.
+
+To produce the report on Linux (or WSL):
+
+```sh
+sudo apt-get install -y valgrind
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+bash scripts/valgrind_memcheck.sh build valgrind_report
+```
