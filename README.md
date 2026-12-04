@@ -86,6 +86,121 @@ git push origin refs/tags/v1.0.0
 
 The Release workflow builds and tests every platform before publishing. Tags such as `v1.0.0-rc.1` create prereleases. Once the workflow is on the default branch, you can also run **Release** manually from the Actions tab to produce downloadable test builds without publishing a release.
 
+## Installation and Usage
+
+### 1. System Requirements
+
+Dragon and the Knight is a terminal-based RPG developed in C++.
+The game supports Windows x64, macOS, and Linux x64
+
+### 2. Download and Run the Game
+
+To play the game, just download a pre-built
+version from our [GitHub Releases](https://github.com/DragonandtheKnight/Dragon-and-the-Knight/releases/latest).
+
+1. Download the archive that matches your operating system.
+2. Extract the downloaded archive.
+3. Open a terminal in the extracted folder.
+4. Run the game using command below.
+
+#### macOS and Linux
+
+```bash
+./dragon_and_the_knight
+```
+
+If the executable does not have permission to run:
+
+```bash
+chmod +x dragon_and_the_knight
+./dragon_and_the_knight
+```
+
+#### Windows (PowerShell)
+
+```powershell
+.\dragon_and_the_knight.exe
+```
+
+### 3. Build from Source
+
+#### Dependencies
+
+- Git
+- CMake 3.24 or later
+- A C++ compiler supporting C++17
+- FTXUI
+- GoogleTest
+
+FTXUI and GoogleTest are included as Git submodules and can
+be downloaded automatically when cloning the repository.
+
+#### Build Instructions
+
+Clone the repository with its dependencies:
+
+```bash
+git clone --recurse-submodules https://github.com/DragonandtheKnight/Dragon-and-the-Knight.git
+cd Dragon-and-the-Knight
+```
+
+Configure and build the project:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+```
+
+Run the game on macOS or Linux:
+
+```bash
+./build/dragon_and_the_knight
+```
+
+On Windows:
+
+```powershell
+.\build\Release\dragon_and_the_knight.exe
+```
+
+### 4. How to Play
+
+1. Launch the game and enter the main menu.
+2. Open Settings to select Simple, Normal, or Hard difficulty.
+3. Select New Game and press Start.
+4. Explore the map and choose a connected path.
+5. Use cards to attack enemies, gain shield, and restore HP
+   during battles.
+6. Collect rewards and improve your deck after winning battles.
+7. Visit shops to purchase cards or healing.
+8. Visit campfires to recover HP, participate in random
+   events, or enter dice game rooms to earn rewards.
+9. Complete all three floors and defeat the dragon bosses
+   to win the game.
+
+### 5. Game Controls
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Navigate menus and select options |
+| Enter | Confirm a selection or play a card |
+| Esc | Go back or cancel a selection where available |
+| 1-9 | Select an available path on the map |
+| B | Open the backpack or deck |
+| E | End the current combat turn |
+| Page Up / Page Down | Scroll through the combat log |
+
+
+### 6. Gameplay Tips
+
+- Manage your HP, shield, gold, and action points carefully.
+- Unused AP can carry over to later turns, up to the maximum
+  energy limit.
+- Use rest sites and healing items to recover HP before
+  difficult battles.
+- Choose your paths carefully and prepare for the boss
+  battle at the end of each floor.
+
 ## Testing
 
 We follow **Test-Driven Development (TDD)** for this project. All test code is located in the `/test` directory.
