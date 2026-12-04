@@ -67,8 +67,9 @@ TEST_F(SettingsScreenTest, BackWithoutCallbackDoesNotThrow) {
   EXPECT_NO_THROW(screen->OnEvent(ftxui::Event::Escape));
 }
 
-TEST_F(SettingsScreenTest, ShowsTheHardModeWarning) {
-  EXPECT_TRUE(Shows(screen_, "Hard: if you die"));
+// Runs are not saved, so there is no restart rule to warn about.
+TEST_F(SettingsScreenTest, NoHardModeRestartNote) {
+  EXPECT_FALSE(Shows(screen_, "if you die"));
 }
 
 TEST_F(SettingsScreenTest, RightArrowStopsAtHard) {

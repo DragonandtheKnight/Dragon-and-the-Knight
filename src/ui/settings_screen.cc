@@ -53,9 +53,6 @@ ftxui::Component MakeSettingsScreen(Difficulty& difficulty,
                ftxui::text("Settings") | ftxui::bold | ftxui::center,
                ftxui::separator(),
                ftxui::hbox({ftxui::text("Game Level : "), level->Render()}),
-               ftxui::text("Hard: if you die, the run starts again from the "
-                           "beginning.") |
-                   ftxui::dim,
                ftxui::separator(),
                back_button->Render() | ftxui::center,
                ftxui::text("<- -> change level   Esc back") | ftxui::dim,
