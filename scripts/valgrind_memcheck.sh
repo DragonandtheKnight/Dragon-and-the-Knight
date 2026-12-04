@@ -52,9 +52,12 @@ for executable in "${executables[@]}"; do
       "$executable" --gtest_brief=1) || status=$?
   echo "::endgroup::"
 
-  errors=$(grep -oP 'ERROR SUMMARY: \K[0-9,]+' "$log" | tail -1)
-  definite=$(grep -oP 'definitely lost: \K[0-9,]+ bytes' "$log" | tail -1)
-  indirect=$(grep -oP 'indirectly lost: \K[0-9,]+ bytes' "$log" | tail -1)
+  # Valgrind leaves out the leak lines when nothing leaked.
+  errors=$(grep -oP 'ERROR SUMMARY: \K[0-9,]+' "$log" | tail -1 || true)
+  definite=$(grep -oP 'definitely lost: \K[0-9,]+ bytes' "$log" | tail -1 ||
+    true)
+  indirect=$(grep -oP 'indirectly lost: \K[0-9,]+ bytes' "$log" | tail -1 ||
+    true)
   case $status in
     0) result="pass" ;;
     99) result="memory errors"; failed=1 ;;
