@@ -42,7 +42,7 @@ Please check online version by following URL ⬇️
 
 ## Class Diagram
 
-<img width="17261" height="11629" alt="Class UML_under_10MB" src="https://github.com/user-attachments/assets/98f2757e-279c-406d-a980-3dd82332e4dd" />
+<img width="17261" height="11714" alt="Class UML_under_10MB" src="https://github.com/user-attachments/assets/3a8c0c1a-0573-4037-bd0e-350749e50fe9" />
 
 [Class UML White Board](https://www.tldraw.com/p/SBypERcPwHj0Lrw89Z-Dw)
 
