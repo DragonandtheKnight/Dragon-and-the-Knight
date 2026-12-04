@@ -6,7 +6,6 @@ Authors: [InkWang](https://github.com/1nkWang), [Lizi Luo](https://github.com/Ch
 Dragon and the Knight is a 2D adventure role-playing game developed in C++. Player is a knight who explores different areas, using his skill cards to fight monsters, gains experience, and becomes stronger throughout the adventure.
 The game takes place in a fantasy world. The player can travel through different maps, defeat enemies, collect useful items, and follow a storyline. The player can gain coins from beat monsters. After a few rounds that player kills monsters there will have chance to open shop, then player can buy new cards to improve their attack skills. The game will also include hidden areas and secret levels that players can discover by exploring the map or completing certain challenges.
 The main goal is to follow the storyline, become stronger, and defeat the final boss, a dragon.
-Your project description should summarize the project you are proposing. Be sure to include:
 
 * Why is it important or interesting to you?
 
